@@ -1,0 +1,212 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ReBeyond 설정</string>
+    <string name="settings_summary">보안, 성능, 디스플레이, 빅스비, 스푸핑, 전원</string>
+    <string name="btn_cancel">취소</string>
+    <string name="btn_apply">적용</string>
+
+    <!-- Section Headers -->
+    <string name="sec_security">보안 &amp; 앱 설치 자유화</string>
+    <string name="sec_perf">성능 &amp; 발열 / 배터리</string>
+    <string name="sec_display">디스플레이 &amp; UI</string>
+    <string name="sec_hardware">사운드 &amp; 하드웨어 편의</string>
+    <string name="sec_spoof">스푸핑 &amp; 전원 / 유지보수</string>
+
+    <!-- 1. Security & App Install -->
+    <string name="title_secure_capture">보안 화면 스크린샷 및 화면 녹화 허용</string>
+    <string name="desc_secure_capture">금융, 보안폴더 등 FLAG_SECURE 보안 화면에서 캡처 및 녹화 허용</string>
+    <string name="toast_secure_on">보안 화면 캡처, 녹화 허용됨</string>
+    <string name="toast_secure_off">보안 화면 캡처 차단 복구됨</string>
+
+    <string name="title_apk_downgrade">APK 다운그레이드 설치 허용</string>
+    <string name="desc_apk_downgrade">설치된 앱을 삭제하지 않고 구버전 APK로 바로 덮어쓰기 허용</string>
+    <string name="toast_downgrade_on">APK 다운그레이드 설치 허용됨</string>
+    <string name="toast_downgrade_off">APK 다운그레이드 차단 복구됨</string>
+
+    <string name="title_sig_bypass">서명 불일치 APK 설치 허용</string>
+    <string name="desc_sig_bypass">수정, 모드, 재서명 APK를 기존 앱 위에 덮어쓰기 허용 (CorePatch)</string>
+    <string name="toast_sig_on">서명 불일치 APK 설치 허용됨</string>
+    <string name="toast_sig_off">서명 검증 기본 복구됨</string>
+
+    <string name="title_camera_mute">카메라 셔터음 강제 무음</string>
+    <string name="desc_camera_mute">무음, 진동 모드에서 카메라 셔터음 해제 (한국 모델 제한 해제)</string>
+    <string name="toast_mute_on">카메라 셔터음 무음 허용됨</string>
+    <string name="toast_mute_off">카메라 셔터음 강제 복구됨</string>
+
+    <!-- 2. Performance, Thermal & Battery -->
+    <string name="title_perf_profile">성능 프로파일 전환</string>
+    <string name="perf_opt_0">절전 (발열 최소화)</string>
+    <string name="perf_opt_1">균형 (기본, 순정 클럭)</string>
+    <string name="perf_opt_2">고성능 (안정 OC, GPU 806 MHz)</string>
+    <string name="perf_opt_3">최고성능 (최대 OC, CPU 2.91 GHz / GPU 858 MHz)</string>
+    <string name="toast_perf_set">성능 프로파일 적용: %1$s</string>
+
+    <string name="title_keep_apps">앱 리프레시 방지 (백그라운드 유지력 강화)</string>
+    <string name="desc_keep_apps">8GB RAM 캐시 프로세스 상한 확장 및 VM/LMKD 메모리 회수 완화</string>
+    <string name="toast_keep_apps_on">백그라운드 유지력 강화 적용됨</string>
+    <string name="toast_keep_apps_off">기본 메모리 회수 설정 복구됨</string>
+
+    <string name="title_anim_scale">애니메이션 세부 배속</string>
+    <string name="anim_dialog_title">애니메이션 세부 배속</string>
+    <string name="anim_presets_label">빠른 프리셋</string>
+    <string name="anim_custom_label">배속 직접 입력 (0.0 ~ 5.0)</string>
+    <string name="anim_input_hint">예: 0.35, 0.6, 0.85</string>
+    <string name="anim_val_off">끄기 (0.0x)</string>
+    <string name="anim_val_fmt">%1$sx</string>
+    <string name="anim_invalid">0.0 ~ 5.0 사이의 숫자를 입력해주세요</string>
+    <string name="toast_anim_set">애니메이션 배속: %1$s</string>
+
+    <string name="title_charge_limit">충전 상한 커스텀 제한</string>
+    <string name="chg_opt_75">75% (최대 수명 보호)</string>
+    <string name="chg_opt_80">80% (추천)</string>
+    <string name="chg_opt_85">85%</string>
+    <string name="chg_opt_90">90%</string>
+    <string name="chg_opt_100">100% (제한 해제)</string>
+    <string name="toast_chg_set">충전 상한 설정: %1$s</string>
+
+    <string name="title_charge_bypass">충전 일시 정지 (바이패스 모드)</string>
+    <string name="desc_charge_bypass">케이블 연결 중 배터리 충전을 일시 중지해 게임, 벤치 시 발열 억제</string>
+    <string name="toast_bypass_on">충전 일시 정지(바이패스) 활성화됨</string>
+    <string name="toast_bypass_off">일반 충전 재개됨</string>
+
+    <string name="title_sdhms_relax">게임, 벤치마크 SDHMS 쓰로틀링 완화</string>
+    <string name="desc_sdhms_relax">SSRM 터보 활성화, SIOP 클럭/화면 제한 해제, 게임 프레임 제한 해제</string>
+    <string name="toast_sdhms_on">SDHMS 쓰로틀링 완화 적용됨</string>
+    <string name="toast_sdhms_off">SDHMS 기본 열 제어 복구됨</string>
+
+    <string name="title_fast_charge">유선, 무선 고속 충전</string>
+    <string name="desc_fast_charge">어댑티브 고속 충전 및 무선 고속 충전을 한 번에 켜거나 끕니다</string>
+    <string name="toast_fast_on">고속 충전 켜짐</string>
+    <string name="toast_fast_off">일반 충전으로 전환됨</string>
+
+    <!-- 3. Display & UI -->
+    <string name="title_punchhole">펀치홀 VI 스타일 선택</string>
+    <string name="vi_opt_bx">S10 5G 정품 알약 (기본)</string>
+    <string name="vi_opt_circle">원형 (단일 펀치홀)</string>
+    <string name="vi_opt_off">끄기 (애니메이션 숨김)</string>
+    <string name="toast_vi_applying">펀치홀 스타일 적용 중 (SystemUI 재시작)...</string>
+
+    <string name="title_hbm">HBM 수동 부스트</string>
+    <string name="desc_hbm">AMOLED 고휘도 모드(HBM) 강제 활성화 (끄면 기존 밝기 및 자동 밝기 복구)</string>
+    <string name="toast_hbm_on">HBM 수동 부스트 켜짐</string>
+    <string name="toast_hbm_off">HBM 수동 부스트 꺼짐 (기존 밝기 복구됨)</string>
+
+    <string name="title_blur_light">블러 경량화 (실시간 창 블러 줄이기)</string>
+    <string name="desc_blur_light">투명도 감소 및 GPU 다중 블러 반경 축소로 60fps UI 부드러움 강화</string>
+    <string name="toast_blur_on">블러 경량화 켜짐 (투명도 및 블러 감소)</string>
+    <string name="toast_blur_off">One UI 9.5 글래스 블러 복구됨</string>
+
+    <string name="title_clock_seconds">상단바 시계 초(Second) 표시</string>
+    <string name="desc_clock_seconds">상단 상태 표시줄 시계에 초 단위까지 실시간 표시</string>
+    <string name="toast_clock_on">상단바 시계 초 표시 켜짐 (SystemUI 재시작)...</string>
+    <string name="toast_clock_off">상단바 시계 초 표시 꺼짐 (SystemUI 재시작)...</string>
+
+    <!-- 4. Sound & Hardware -->
+    <string name="title_bixby_remap">빅스비 물리 버튼 자유 리매핑</string>
+    <string name="bixby_dialog_title">빅스비 물리 버튼 리매핑</string>
+    <string name="bixby_opt_0">기본 (어시스턴트 / 빅스비)</string>
+    <string name="bixby_opt_1">손전등 켜기 / 끄기</string>
+    <string name="bixby_opt_2">스크린샷 촬영</string>
+    <string name="bixby_opt_3">화면 끄기</string>
+    <string name="bixby_opt_4">소리 / 진동 / 무음 전환</string>
+    <string name="bixby_opt_5">카메라 실행 / 카메라 셔터</string>
+    <string name="bixby_opt_6">지정 앱 실행</string>
+    <string name="bixby_opt_7">지정 빠른 설정 실행</string>
+    <string name="bixby_pick_app">실행할 앱 선택</string>
+    <string name="bixby_pick_qs">실행할 빠른 설정 선택</string>
+    <string name="bixby_app_fmt">지정 앱 실행 (%1$s)</string>
+    <string name="bixby_qs_fmt">빠른 설정 (%1$s)</string>
+    <string name="bixby_qs_0">빠른 설정 패널 펼치기</string>
+    <string name="bixby_qs_1">알림창 펼치기</string>
+    <string name="bixby_qs_2">Wi-Fi 켜기 / 끄기</string>
+    <string name="bixby_qs_3">블루투스 켜기 / 끄기</string>
+    <string name="bixby_qs_4">화면 자동 회전 전환</string>
+    <string name="bixby_qs_5">방해 금지 모드 전환</string>
+    <string name="bixby_qs_6">미디어 재생 / 일시정지</string>
+    <string name="bixby_qs_short_0">빠른 설정 패널</string>
+    <string name="bixby_qs_short_1">알림창</string>
+    <string name="bixby_qs_short_2">Wi-Fi 토글</string>
+    <string name="bixby_qs_short_3">블루투스 토글</string>
+    <string name="bixby_qs_short_4">자동 회전</string>
+    <string name="bixby_qs_short_5">방해 금지</string>
+    <string name="bixby_qs_short_6">미디어 재생/정지</string>
+    <string name="toast_bixby_set">빅스비 버튼: %1$s</string>
+    <string name="toast_bixby_arrow">빅스비 버튼 -&gt; %1$s</string>
+
+    <string name="title_touch_sens">초민감 터치 (터치 응답 부스트)</string>
+    <string name="desc_touch_sens">화면 보호 필름 부착 시 터치 감도 및 스크롤 반응성 향상</string>
+    <string name="toast_touch_on">초민감 터치 켜짐</string>
+    <string name="toast_touch_off">초민감 터치 꺼짐</string>
+
+    <string name="title_private_dns">사설 DNS 빠른 전환</string>
+    <string name="dns_opt_auto">자동 (기본)</string>
+    <string name="dns_opt_off">끄기</string>
+    <string name="dns_opt_adguard">AdGuard DNS (광고 차단)</string>
+    <string name="dns_opt_cf">Cloudflare DNS (1.1.1.1, 초저지연)</string>
+    <string name="dns_opt_google">Google Public DNS (8.8.8.8)</string>
+    <string name="dns_custom_fmt">사용자 지정 (%1$s)</string>
+    <string name="toast_dns_set">사설 DNS: %1$s</string>
+
+    <!-- 5. Spoofing, Power & Maintenance -->
+    <string name="title_gphotos_spoof">구글 포토 원본 무제한 백업 스푸핑</string>
+    <string name="desc_gphotos_spoof">Google 포토 앱을 Pixel XL로 위장해 원본 화질 무제한 백업 활성화</string>
+    <string name="toast_gphotos_on">구글 포토 Pixel XL 스푸핑 켜짐</string>
+    <string name="toast_gphotos_off">구글 포토 스푸핑 해제됨</string>
+
+    <string name="title_game_fps_spoof">게임 고프레임 / 기기 모델 스푸핑</string>
+    <string name="desc_game_fps_spoof">고사양 게임에 ROG Phone 8 Pro 기기 스푸핑 적용</string>
+    <string name="toast_game_on">게임 고프레임 스푸핑 켜짐 (게임 재실행 시 적용)</string>
+    <string name="toast_game_off">게임 스푸핑 해제됨</string>
+
+    <string name="title_aot_opt">코어 UI 즉시 최적화 (ART AOT 컴파일)</string>
+    <string name="desc_aot_opt">SystemUI, 런처, 설정, 키보드 등 핵심 앱을 speed 모드로 백그라운드 재최적화</string>
+    <string name="toast_aot_started">코어 UI AOT 최적화 시작됨 (약 20~40초 소요)</string>
+
+    <string name="title_power_menu">고급 재시작 메뉴 (8종)</string>
+    <string name="desc_power_menu">재시작(Normal/Soft/SystemUI), 복구모드, 다운로드, 업로드, 안전모드, 종료</string>
+    <string name="power_dialog_title">고급 재시작 메뉴</string>
+    <string name="power_opt_0">일반 재시작</string>
+    <string name="power_opt_1">소프트 재부팅 (Soft Reboot)</string>
+    <string name="power_opt_2">SystemUI 재시작</string>
+    <string name="power_opt_3">복구모드 (TWRP)</string>
+    <string name="power_opt_4">다운로드 모드 (Odin)</string>
+    <string name="power_opt_5">업로드 모드 (Exynos Upload)</string>
+    <string name="power_opt_6">안전모드 (Safe Mode)</string>
+    <string name="power_opt_7">전원 끄기</string>
+    <string name="toast_power_soft">소프트 재부팅 실행 중...</string>
+    <string name="toast_power_sysui">SystemUI 재시작 중...</string>
+    <string name="toast_power_safe">안전모드로 재시작 중...</string>
+    <string name="toast_power_failed">실행 실패: %1$s</string>
+
+    <!-- 6. About ReBeyond -->
+    <string name="title_about_rebeyond">ReBeyond 정보</string>
+    <string name="desc_about_rebeyond">버전, 라이선스, 크레딧, GitHub</string>
+    <string name="about_rom_name">ReBeyond ROM</string>
+    <string name="footer_version">ReBeyond.X-9.5 - One UI 9.5 Beta %1$s Port #%2$s</string>
+    <string name="about_device_kernel">갤럭시 S10 5G (SM-G977N), ReBeyondKRNL v1.6, SELinux Enforcing</string>
+
+    <string name="about_sec_license">라이선스</string>
+    <string name="about_license_title">GNU General Public License v3.0 (GPLv3)</string>
+    <string name="about_license_desc">ROM 포팅 도구, 패치 및 커널 수정 사항은 GPLv3 라이선스로 배포됩니다</string>
+
+    <string name="about_sec_ui_design">ReBeyond 설정 디자인</string>
+    <string name="about_ui_design_title">tribalfs / oneui-design</string>
+    <string name="about_ui_design_desc">One UI Design Library (MIT) 및 SESL AndroidX / Material Components (Apache 2.0)</string>
+
+    <string name="about_sec_credits">ROM 크레딧</string>
+    <string name="credit_artisan_title">ArtisanROM / Android-Artisan (GPLv3)</string>
+    <string name="credit_artisan_desc">OpenELA Linux 4.14.356 Exynos 9820 커널 베이스, KnoxPatchHooks 참고, 파티션 리파티셔너</string>
+    <string name="credit_creeeeger_title">Creeeeger - 9820_kernel (GPLv2)</string>
+    <string name="credit_creeeeger_desc">Exynos 9820 ACPM/FVMAP G3D 및 exynos-acme DVFS 테이블 확장 참고</string>
+    <string name="credit_extreme_title">ExtremeROM (GPLv3)</string>
+    <string name="credit_extreme_desc">beyondx 리파티셔너 생태계 및 Exynos 9820 벤더 / SurfaceFlinger 튜닝 참고</string>
+    <string name="credit_un1ca_title">UN1CA (GPLv3)</string>
+    <string name="credit_un1ca_desc">삼성 One UI 포팅 아키텍처 및 runtime32 구성 참고</string>
+    <string name="credit_samsung_title">Samsung Electronics</string>
+    <string name="credit_samsung_desc">기반 갤럭시 S26 Ultra One UI 9.5 Beta 3 (S948BXXU7ZZLC) 및 순정 갤럭시 S10 5G 벤더</string>
+    <string name="credit_twrp_title">TWRP Team</string>
+    <string name="credit_twrp_desc">갤럭시 S10 5G (beyondx) 커스텀 리커버리</string>
+
+    <string name="about_github_btn">GitHub (dlawoals2713/ReBeyond-9.5)</string>
+    <string name="toast_no_browser">링크를 열 수 있는 브라우저 앱이 없습니다</string>
+</resources>

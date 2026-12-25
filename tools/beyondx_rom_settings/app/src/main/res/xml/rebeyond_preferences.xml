@@ -1,0 +1,155 @@
+<?xml version="1.0" encoding="utf-8"?>
+<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+
+    <!-- 1. Security & App Install -->
+    <PreferenceCategory android:title="@string/sec_security">
+        <SwitchPreferenceCompat
+            android:key="pref_secure_capture"
+            android:title="@string/title_secure_capture"
+            android:summary="@string/desc_secure_capture"
+            app:persistent="false" />
+
+        <SwitchPreferenceCompat
+            android:key="pref_apk_downgrade"
+            android:title="@string/title_apk_downgrade"
+            android:summary="@string/desc_apk_downgrade"
+            app:persistent="false" />
+
+        <SwitchPreferenceCompat
+            android:key="pref_sig_bypass"
+            android:title="@string/title_sig_bypass"
+            android:summary="@string/desc_sig_bypass"
+            app:persistent="false" />
+
+        <SwitchPreferenceCompat
+            android:key="pref_camera_mute"
+            android:title="@string/title_camera_mute"
+            android:summary="@string/desc_camera_mute"
+            app:persistent="false" />
+    </PreferenceCategory>
+
+    <!-- 2. Performance, Thermal & Battery -->
+    <PreferenceCategory android:title="@string/sec_perf">
+        <Preference
+            android:key="pref_perf_profile"
+            android:title="@string/title_perf_profile"
+            app:persistent="false" />
+
+        <SwitchPreferenceCompat
+            android:key="pref_keep_apps"
+            android:title="@string/title_keep_apps"
+            android:summary="@string/desc_keep_apps"
+            app:persistent="false" />
+
+        <Preference
+            android:key="pref_anim_scale"
+            android:title="@string/title_anim_scale"
+            app:persistent="false" />
+
+        <Preference
+            android:key="pref_charge_limit"
+            android:title="@string/title_charge_limit"
+            app:persistent="false" />
+
+        <SwitchPreferenceCompat
+            android:key="pref_charge_bypass"
+            android:title="@string/title_charge_bypass"
+            android:summary="@string/desc_charge_bypass"
+            app:persistent="false" />
+
+        <SwitchPreferenceCompat
+            android:key="pref_sdhms_relax"
+            android:title="@string/title_sdhms_relax"
+            android:summary="@string/desc_sdhms_relax"
+            app:persistent="false" />
+
+        <SwitchPreferenceCompat
+            android:key="pref_fast_charge"
+            android:title="@string/title_fast_charge"
+            android:summary="@string/desc_fast_charge"
+            app:persistent="false" />
+    </PreferenceCategory>
+
+    <!-- 3. Display & UI -->
+    <PreferenceCategory android:title="@string/sec_display">
+        <Preference
+            android:key="pref_punchhole"
+            android:title="@string/title_punchhole"
+            app:persistent="false" />
+
+        <SwitchPreferenceCompat
+            android:key="pref_hbm"
+            android:title="@string/title_hbm"
+            android:summary="@string/desc_hbm"
+            app:persistent="false" />
+
+        <SwitchPreferenceCompat
+            android:key="pref_blur_light"
+            android:title="@string/title_blur_light"
+            android:summary="@string/desc_blur_light"
+            app:persistent="false" />
+
+        <SwitchPreferenceCompat
+            android:key="pref_clock_seconds"
+            android:title="@string/title_clock_seconds"
+            android:summary="@string/desc_clock_seconds"
+            app:persistent="false" />
+    </PreferenceCategory>
+
+    <!-- 4. Sound & Hardware -->
+    <PreferenceCategory android:title="@string/sec_hardware">
+        <Preference
+            android:key="pref_bixby_remap"
+            android:title="@string/title_bixby_remap"
+            app:persistent="false" />
+
+        <SwitchPreferenceCompat
+            android:key="pref_touch_sens"
+            android:title="@string/title_touch_sens"
+            android:summary="@string/desc_touch_sens"
+            app:persistent="false" />
+
+        <Preference
+            android:key="pref_private_dns"
+            android:title="@string/title_private_dns"
+            app:persistent="false" />
+    </PreferenceCategory>
+
+    <!-- 5. Spoofing, Power & Maintenance -->
+    <PreferenceCategory android:title="@string/sec_spoof">
+        <SwitchPreferenceCompat
+            android:key="pref_gphotos_spoof"
+            android:title="@string/title_gphotos_spoof"
+            android:summary="@string/desc_gphotos_spoof"
+            app:persistent="false" />
+
+        <SwitchPreferenceCompat
+            android:key="pref_game_fps_spoof"
+            android:title="@string/title_game_fps_spoof"
+            android:summary="@string/desc_game_fps_spoof"
+            app:persistent="false" />
+
+        <Preference
+            android:key="pref_aot_opt"
+            android:title="@string/title_aot_opt"
+            android:summary="@string/desc_aot_opt"
+            app:persistent="false" />
+
+        <Preference
+            android:key="pref_power_menu"
+            android:title="@string/title_power_menu"
+            android:summary="@string/desc_power_menu"
+            app:persistent="false" />
+    </PreferenceCategory>
+
+    <!-- 6. Bottom About ReBeyond -->
+    <dev.oneuiproject.oneui.preference.InsetPreferenceCategory />
+
+    <Preference
+        android:key="pref_about_rebeyond"
+        android:title="@string/title_about_rebeyond"
+        android:summary="@string/desc_about_rebeyond"
+        app:persistent="false" />
+
+</PreferenceScreen>

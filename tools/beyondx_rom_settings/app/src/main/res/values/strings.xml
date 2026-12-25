@@ -1,0 +1,212 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ReBeyond Settings</string>
+    <string name="settings_summary">Security, Performance, Display, Bixby, Spoofing, Power</string>
+    <string name="btn_cancel">Cancel</string>
+    <string name="btn_apply">Apply</string>
+
+    <!-- Section Headers -->
+    <string name="sec_security">Security &amp; App Install</string>
+    <string name="sec_perf">Performance, Thermal &amp; Battery</string>
+    <string name="sec_display">Display &amp; UI</string>
+    <string name="sec_hardware">Sound &amp; Hardware</string>
+    <string name="sec_spoof">Spoofing, Power &amp; Maintenance</string>
+
+    <!-- 1. Security & App Install -->
+    <string name="title_secure_capture">Allow Secure Screenshots &amp; Recording</string>
+    <string name="desc_secure_capture">Allow screenshots and screen recording in FLAG_SECURE apps such as banking and Secure Folder</string>
+    <string name="toast_secure_on">Secure screenshots and recording enabled</string>
+    <string name="toast_secure_off">Secure screenshot restriction restored</string>
+
+    <string name="title_apk_downgrade">Allow APK Downgrade Install</string>
+    <string name="desc_apk_downgrade">Install older APK versions over newer ones without uninstalling</string>
+    <string name="toast_downgrade_on">APK downgrade installation enabled</string>
+    <string name="toast_downgrade_off">APK downgrade restriction restored</string>
+
+    <string name="title_sig_bypass">Allow Mismatched APK Signatures</string>
+    <string name="desc_sig_bypass">Install modified, modded, or re-signed APKs over existing apps (CorePatch)</string>
+    <string name="toast_sig_on">Signature mismatch install enabled</string>
+    <string name="toast_sig_off">Default signature verification restored</string>
+
+    <string name="title_camera_mute">Force Camera Shutter Mute</string>
+    <string name="desc_camera_mute">Mute camera shutter sound in silent/vibrate mode (removes Korean region lock)</string>
+    <string name="toast_mute_on">Camera shutter mute enabled</string>
+    <string name="toast_mute_off">Forced camera shutter sound restored</string>
+
+    <!-- 2. Performance, Thermal & Battery -->
+    <string name="title_perf_profile">Performance Profile</string>
+    <string name="perf_opt_0">Power Save (Low Heat)</string>
+    <string name="perf_opt_1">Balanced (Default, Stock Clocks)</string>
+    <string name="perf_opt_2">High Performance (Safe OC, 806 MHz GPU)</string>
+    <string name="perf_opt_3">Ultimate (Max OC, 2.91 GHz CPU / 858 MHz GPU)</string>
+    <string name="toast_perf_set">Performance profile applied: %1$s</string>
+
+    <string name="title_keep_apps">Anti App Refresh (Background Keep-Alive)</string>
+    <string name="desc_keep_apps">Expand 8GB RAM cached process limit and relax VM/LMKD reclamation</string>
+    <string name="toast_keep_apps_on">Background app keep-alive enabled</string>
+    <string name="toast_keep_apps_off">Default memory reclamation restored</string>
+
+    <string name="title_anim_scale">Custom Animation Scale</string>
+    <string name="anim_dialog_title">Custom Animation Scale</string>
+    <string name="anim_presets_label">Quick Presets</string>
+    <string name="anim_custom_label">Direct Numeric Input (0.0 to 5.0)</string>
+    <string name="anim_input_hint">e.g. 0.35, 0.6, 0.85</string>
+    <string name="anim_val_off">Off (0.0x)</string>
+    <string name="anim_val_fmt">%1$sx</string>
+    <string name="anim_invalid">Please enter a number between 0.0 and 5.0</string>
+    <string name="toast_anim_set">Animation scale set: %1$s</string>
+
+    <string name="title_charge_limit">Custom Charge Limit</string>
+    <string name="chg_opt_75">75% (Max Lifespan)</string>
+    <string name="chg_opt_80">80% (Recommended)</string>
+    <string name="chg_opt_85">85%</string>
+    <string name="chg_opt_90">90%</string>
+    <string name="chg_opt_100">100% (Unlimited)</string>
+    <string name="toast_chg_set">Charge limit set: %1$s</string>
+
+    <string name="title_charge_bypass">Charging Pause (Bypass Mode)</string>
+    <string name="desc_charge_bypass">Pause battery charging while plugged in to reduce heat during gaming or benchmarks</string>
+    <string name="toast_bypass_on">Charging pause (Bypass) enabled</string>
+    <string name="toast_bypass_off">Normal charging resumed</string>
+
+    <string name="title_sdhms_relax">Relax Gaming &amp; Benchmark SDHMS Throttling</string>
+    <string name="desc_sdhms_relax">Enable SSRM Turbo, lift SIOP clock/display caps, disable game FPS cap</string>
+    <string name="toast_sdhms_on">SDHMS throttling relaxation applied</string>
+    <string name="toast_sdhms_off">Default SDHMS thermal control restored</string>
+
+    <string name="title_fast_charge">Wired &amp; Wireless Fast Charging</string>
+    <string name="desc_fast_charge">Toggle Adaptive Fast Charging and Fast Wireless Charging together</string>
+    <string name="toast_fast_on">Fast charging enabled</string>
+    <string name="toast_fast_off">Switched to standard charging</string>
+
+    <!-- 3. Display & UI -->
+    <string name="title_punchhole">Punch-Hole VI Style</string>
+    <string name="vi_opt_bx">S10 5G Genuine Pill (Default)</string>
+    <string name="vi_opt_circle">Circular (Single Cutout)</string>
+    <string name="vi_opt_off">Off (Hide Animation)</string>
+    <string name="toast_vi_applying">Applying Punch-Hole style (restarting SystemUI)...</string>
+
+    <string name="title_hbm">Manual HBM Boost</string>
+    <string name="desc_hbm">Force AMOLED High Brightness Mode (HBM) and restore previous brightness when turned off</string>
+    <string name="toast_hbm_on">Manual HBM Boost enabled</string>
+    <string name="toast_hbm_off">Manual HBM Boost disabled (brightness restored)</string>
+
+    <string name="title_blur_light">Lightweight Blur (Reduce Live Window Blurs)</string>
+    <string name="desc_blur_light">Reduce transparency and cap multi-pass GPU blurs for smooth 60fps UI</string>
+    <string name="toast_blur_on">Lightweight blur enabled (transparency &amp; blur reduced)</string>
+    <string name="toast_blur_off">One UI 9.5 glass blur restored</string>
+
+    <string name="title_clock_seconds">Show Status Bar Clock Seconds</string>
+    <string name="desc_clock_seconds">Display live seconds on the top status bar clock</string>
+    <string name="toast_clock_on">Status bar clock seconds enabled (restarting SystemUI)...</string>
+    <string name="toast_clock_off">Status bar clock seconds disabled (restarting SystemUI)...</string>
+
+    <!-- 4. Sound & Hardware -->
+    <string name="title_bixby_remap">Bixby Button Remap</string>
+    <string name="bixby_dialog_title">Bixby Physical Button Remap</string>
+    <string name="bixby_opt_0">Default (Assistant / Bixby)</string>
+    <string name="bixby_opt_1">Toggle Flashlight</string>
+    <string name="bixby_opt_2">Take Screenshot</string>
+    <string name="bixby_opt_3">Turn Off Screen</string>
+    <string name="bixby_opt_4">Cycle Sound / Vibrate / Mute</string>
+    <string name="bixby_opt_5">Launch Camera / Camera Shutter</string>
+    <string name="bixby_opt_6">Launch Custom App</string>
+    <string name="bixby_opt_7">Run Custom Quick Setting</string>
+    <string name="bixby_pick_app">Select App to Launch</string>
+    <string name="bixby_pick_qs">Select Quick Setting Action</string>
+    <string name="bixby_app_fmt">Custom App (%1$s)</string>
+    <string name="bixby_qs_fmt">Quick Setting (%1$s)</string>
+    <string name="bixby_qs_0">Expand Quick Settings Panel</string>
+    <string name="bixby_qs_1">Expand Notification Shade</string>
+    <string name="bixby_qs_2">Toggle Wi-Fi</string>
+    <string name="bixby_qs_3">Toggle Bluetooth</string>
+    <string name="bixby_qs_4">Toggle Auto-Rotate</string>
+    <string name="bixby_qs_5">Toggle Do Not Disturb</string>
+    <string name="bixby_qs_6">Media Play / Pause</string>
+    <string name="bixby_qs_short_0">Quick Settings</string>
+    <string name="bixby_qs_short_1">Notifications</string>
+    <string name="bixby_qs_short_2">Wi-Fi Toggle</string>
+    <string name="bixby_qs_short_3">Bluetooth Toggle</string>
+    <string name="bixby_qs_short_4">Auto-Rotate</string>
+    <string name="bixby_qs_short_5">Do Not Disturb</string>
+    <string name="bixby_qs_short_6">Media Play/Pause</string>
+    <string name="toast_bixby_set">Bixby button: %1$s</string>
+    <string name="toast_bixby_arrow">Bixby button -&gt; %1$s</string>
+
+    <string name="title_touch_sens">Touch Sensitivity Boost</string>
+    <string name="desc_touch_sens">Improve touch sensitivity and scrolling responsiveness with screen protectors</string>
+    <string name="toast_touch_on">Touch sensitivity boost enabled</string>
+    <string name="toast_touch_off">Touch sensitivity boost disabled</string>
+
+    <string name="title_private_dns">Private DNS Quick Switcher</string>
+    <string name="dns_opt_auto">Automatic (Default)</string>
+    <string name="dns_opt_off">Off</string>
+    <string name="dns_opt_adguard">AdGuard DNS (Ad Blocking)</string>
+    <string name="dns_opt_cf">Cloudflare DNS (1.1.1.1, Low Latency)</string>
+    <string name="dns_opt_google">Google Public DNS (8.8.8.8)</string>
+    <string name="dns_custom_fmt">Custom (%1$s)</string>
+    <string name="toast_dns_set">Private DNS: %1$s</string>
+
+    <!-- 5. Spoofing, Power & Maintenance -->
+    <string name="title_gphotos_spoof">Google Photos Unlimited Backup Spoof</string>
+    <string name="desc_gphotos_spoof">Spoof Google Photos as Pixel XL for unlimited original-quality backup</string>
+    <string name="toast_gphotos_on">Google Photos Pixel XL spoof enabled</string>
+    <string name="toast_gphotos_off">Google Photos spoof disabled</string>
+
+    <string name="title_game_fps_spoof">Game High-FPS / Device Model Spoofing</string>
+    <string name="desc_game_fps_spoof">Spoof ROG Phone 8 Pro on demanding games</string>
+    <string name="toast_game_on">Game High-FPS spoof enabled (applies on game restart)</string>
+    <string name="toast_game_off">Game spoofing disabled</string>
+
+    <string name="title_aot_opt">Core UI Instant Optimization (ART AOT Compile)</string>
+    <string name="desc_aot_opt">Recompile SystemUI, Launcher, Settings, and Keyboard in speed mode in background</string>
+    <string name="toast_aot_started">Core UI AOT optimization started (takes ~20-40 sec)</string>
+
+    <string name="title_power_menu">Advanced Power Menu (8 Actions)</string>
+    <string name="desc_power_menu">Reboot (Normal/Soft/SystemUI), Recovery, Download, Upload, Safe Mode, Power Off</string>
+    <string name="power_dialog_title">Advanced Power Menu</string>
+    <string name="power_opt_0">Normal Reboot</string>
+    <string name="power_opt_1">Soft Reboot</string>
+    <string name="power_opt_2">Restart SystemUI</string>
+    <string name="power_opt_3">Recovery Mode (TWRP)</string>
+    <string name="power_opt_4">Download Mode (Odin)</string>
+    <string name="power_opt_5">Upload Mode (Exynos Upload)</string>
+    <string name="power_opt_6">Safe Mode</string>
+    <string name="power_opt_7">Power Off</string>
+    <string name="toast_power_soft">Running Soft Reboot...</string>
+    <string name="toast_power_sysui">Restarting SystemUI...</string>
+    <string name="toast_power_safe">Rebooting into Safe Mode...</string>
+    <string name="toast_power_failed">Action failed: %1$s</string>
+
+    <!-- 6. About ReBeyond -->
+    <string name="title_about_rebeyond">About ReBeyond</string>
+    <string name="desc_about_rebeyond">Version, License, Credits, GitHub</string>
+    <string name="about_rom_name">ReBeyond ROM</string>
+    <string name="footer_version">ReBeyond.X-9.5 - One UI 9.5 Beta %1$s Port #%2$s</string>
+    <string name="about_device_kernel">Galaxy S10 5G (SM-G977N), ReBeyondKRNL v1.6, SELinux Enforcing</string>
+
+    <string name="about_sec_license">License</string>
+    <string name="about_license_title">GNU General Public License v3.0 (GPLv3)</string>
+    <string name="about_license_desc">Open-source ROM tooling, patches, and kernel modifications released under GPLv3</string>
+
+    <string name="about_sec_ui_design">ReBeyond Settings Design</string>
+    <string name="about_ui_design_title">tribalfs / oneui-design</string>
+    <string name="about_ui_design_desc">One UI Design Library (MIT) and SESL AndroidX / Material Components (Apache 2.0)</string>
+
+    <string name="about_sec_credits">ROM Credits &amp; Attribution</string>
+    <string name="credit_artisan_title">ArtisanROM / Android-Artisan (GPLv3)</string>
+    <string name="credit_artisan_desc">OpenELA Linux 4.14.356 Exynos 9820 kernel base, KnoxPatchHooks reference, Repartitioner</string>
+    <string name="credit_creeeeger_title">Creeeeger - 9820_kernel (GPLv2)</string>
+    <string name="credit_creeeeger_desc">Exynos 9820 ACPM/FVMAP G3D and exynos-acme DVFS table extension reference</string>
+    <string name="credit_extreme_title">ExtremeROM (GPLv3)</string>
+    <string name="credit_extreme_desc">beyondx Repartitioner ecosystem and Exynos 9820 vendor / SurfaceFlinger tuning reference</string>
+    <string name="credit_un1ca_title">UN1CA (GPLv3)</string>
+    <string name="credit_un1ca_desc">Samsung One UI porting architecture and runtime32 staging reference</string>
+    <string name="credit_samsung_title">Samsung Electronics</string>
+    <string name="credit_samsung_desc">Base Galaxy S26 Ultra One UI 9.5 Beta 3 (S948BXXU7ZZLC) and stock Galaxy S10 5G vendor</string>
+    <string name="credit_twrp_title">TWRP Team</string>
+    <string name="credit_twrp_desc">Custom recovery for Galaxy S10 5G (beyondx)</string>
+
+    <string name="about_github_btn">GitHub (dlawoals2713/ReBeyond-9.5)</string>
+    <string name="toast_no_browser">No browser app found to open link</string>
+</resources>

@@ -1,0 +1,205 @@
+<?xml version="1.0" encoding="utf-8"?>
+<dev.oneuiproject.oneui.layout.ToolbarLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/about_toolbar_layout"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@android:color/transparent"
+    app:expanded="false"
+    app:showNavButtonAsBack="true"
+    app:title="@string/title_about_rebeyond">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical">
+
+        <androidx.core.widget.NestedScrollView
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:fillViewport="true"
+            android:overScrollMode="always"
+            android:layout_marginHorizontal="10dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:paddingBottom="16dp">
+
+                <!-- Hero ROM Header -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_horizontal"
+                    android:orientation="vertical"
+                    android:paddingStart="24dp"
+                    android:paddingTop="24dp"
+                    android:paddingEnd="24dp"
+                    android:paddingBottom="16dp">
+
+                    <ImageView
+                        android:layout_width="68dp"
+                        android:layout_height="68dp"
+                        android:contentDescription="@string/about_rom_name"
+                        android:src="@drawable/ic_rom_settings" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:gravity="center"
+                        android:text="@string/about_rom_name"
+                        android:textColor="?android:attr/textColorPrimary"
+                        android:textSize="26sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/about_version_text"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:gravity="center"
+                        android:textColor="?android:attr/textColorSecondary"
+                        android:textSize="14sp" />
+
+                    <TextView
+                        android:id="@+id/about_device_kernel_text"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:gravity="center"
+                        android:textColor="?android:attr/textColorSecondary"
+                        android:textSize="13sp" />
+                </LinearLayout>
+
+                <!-- License -->
+                <dev.oneuiproject.oneui.widget.Separator
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/about_sec_license" />
+
+                <dev.oneuiproject.oneui.widget.RoundedLinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="?android:colorBackground"
+                    android:orientation="vertical">
+
+                    <dev.oneuiproject.oneui.widget.CardItemView
+                        android:id="@+id/card_license"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        app:showTopDivider="false"
+                        app:title="@string/about_license_title"
+                        app:summary="@string/about_license_desc" />
+
+                </dev.oneuiproject.oneui.widget.RoundedLinearLayout>
+
+                <!-- ReBeyond Settings UI Design -->
+                <dev.oneuiproject.oneui.widget.Separator
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/about_sec_ui_design" />
+
+                <dev.oneuiproject.oneui.widget.RoundedLinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="?android:colorBackground"
+                    android:orientation="vertical">
+
+                    <dev.oneuiproject.oneui.widget.CardItemView
+                        android:id="@+id/card_oneui_design"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        app:showTopDivider="false"
+                        app:title="@string/about_ui_design_title"
+                        app:summary="@string/about_ui_design_desc" />
+
+                </dev.oneuiproject.oneui.widget.RoundedLinearLayout>
+
+                <!-- ROM Credits -->
+                <dev.oneuiproject.oneui.widget.Separator
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/about_sec_credits" />
+
+                <dev.oneuiproject.oneui.widget.RoundedLinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="?android:colorBackground"
+                    android:orientation="vertical">
+
+                    <dev.oneuiproject.oneui.widget.CardItemView
+                        android:id="@+id/card_credit_artisan"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        app:showTopDivider="false"
+                        app:title="@string/credit_artisan_title"
+                        app:summary="@string/credit_artisan_desc" />
+
+                    <dev.oneuiproject.oneui.widget.CardItemView
+                        android:id="@+id/card_credit_creeeeger"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        app:title="@string/credit_creeeeger_title"
+                        app:summary="@string/credit_creeeeger_desc" />
+
+                    <dev.oneuiproject.oneui.widget.CardItemView
+                        android:id="@+id/card_credit_extreme"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        app:title="@string/credit_extreme_title"
+                        app:summary="@string/credit_extreme_desc" />
+
+                    <dev.oneuiproject.oneui.widget.CardItemView
+                        android:id="@+id/card_credit_un1ca"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        app:title="@string/credit_un1ca_title"
+                        app:summary="@string/credit_un1ca_desc" />
+
+                    <dev.oneuiproject.oneui.widget.CardItemView
+                        android:id="@+id/card_credit_samsung"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        app:title="@string/credit_samsung_title"
+                        app:summary="@string/credit_samsung_desc" />
+
+                    <dev.oneuiproject.oneui.widget.CardItemView
+                        android:id="@+id/card_credit_twrp"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        app:title="@string/credit_twrp_title"
+                        app:summary="@string/credit_twrp_desc" />
+
+                </dev.oneuiproject.oneui.widget.RoundedLinearLayout>
+
+            </LinearLayout>
+        </androidx.core.widget.NestedScrollView>
+
+        <!-- Bottom GitHub Button -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:orientation="vertical"
+            android:paddingStart="24dp"
+            android:paddingTop="10dp"
+            android:paddingEnd="24dp"
+            android:paddingBottom="18dp">
+
+            <androidx.appcompat.widget.AppCompatButton
+                android:id="@+id/btn_about_github"
+                style="@style/OneUI.ContainedButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:maxWidth="320dp"
+                android:text="@string/about_github_btn"
+                android:theme="@style/OneUI.ContainedPrimaryColorButtonTheme" />
+        </LinearLayout>
+
+    </LinearLayout>
+
+</dev.oneuiproject.oneui.layout.ToolbarLayout>

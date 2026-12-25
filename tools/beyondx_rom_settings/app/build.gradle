@@ -1,0 +1,191 @@
+import java.util.zip.ZipEntry
+import java.util.zip.ZipInputStream
+import java.util.zip.ZipOutputStream
+
+plugins {
+    id 'com.android.application'
+}
+
+interface NoTransformParameters extends TransformParameters {}
+
+abstract class FilterOneUiQrAppTransform implements TransformAction<NoTransformParameters> {
+    @InputArtifact
+    @PathSensitive(PathSensitivity.NONE)
+    abstract Provider<FileSystemLocation> getInputArtifact()
+
+    private static final String TARGET = "dev/oneuiproject/oneui/qr/app/"
+
+    @Override
+    void transform(TransformOutputs outputs) {
+        File inputFile = inputArtifact.get().asFile
+        File outputFile = outputs.file(inputFile.name.replace(".aar", "-filtered.aar"))
+
+        ZipInputStream input = new ZipInputStream(new FileInputStream(inputFile))
+        ZipOutputStream output = new ZipOutputStream(new FileOutputStream(outputFile))
+        try {
+            ZipEntry entry
+            while ((entry = input.nextEntry) != null) {
+                byte[] data = input.readAllBytes()
+                if (entry.name == "classes.jar") {
+                    data = filterClassesJar(data)
+                }
+                ZipEntry newEntry = new ZipEntry(entry.name)
+                if (entry.time > 0) newEntry.time = entry.time
+                output.putNextEntry(newEntry)
+                if (!entry.isDirectory()) output.write(data)
+                output.closeEntry()
+                input.closeEntry()
+            }
+        } finally {
+            input.close()
+            output.close()
+        }
+    }
+
+    private static byte[] filterClassesJar(byte[] original) {
+        ZipInputStream input = new ZipInputStream(new ByteArrayInputStream(original))
+        ByteArrayOutputStream byteOutput = new ByteArrayOutputStream()
+        ZipOutputStream output = new ZipOutputStream(byteOutput)
+        try {
+            ZipEntry entry
+            while ((entry = input.nextEntry) != null) {
+                if (entry.name.startsWith(TARGET)) {
+                    input.closeEntry()
+                    continue
+                }
+                byte[] data = input.readAllBytes()
+                ZipEntry newEntry = new ZipEntry(entry.name)
+                if (entry.time > 0) newEntry.time = entry.time
+                output.putNextEntry(newEntry)
+                if (!entry.isDirectory()) output.write(data)
+                output.closeEntry()
+                input.closeEntry()
+            }
+        } finally {
+            input.close()
+            output.close()
+        }
+        return byteOutput.toByteArray()
+    }
+}
+
+def localProperties = new Properties()
+def localPropertiesFile = rootProject.file('local.properties')
+if (localPropertiesFile.exists()) {
+    localPropertiesFile.withReader('UTF-8') { reader -> localProperties.load(reader) }
+}
+
+def gprUser = (localProperties.getProperty('gprUser') ?: System.getenv('GPR_USER') ?: '').replace(';', '').trim()
+def gprToken = (localProperties.getProperty('gprToken') ?: System.getenv('GPR_TOKEN') ?: '').trim()
+def ghRepos = ['oneui-design', 'sesl-androidx', 'sesl-material-components-android']
+
+repositories {
+    ghRepos.each { repoName ->
+        maven {
+            url = "https://maven.pkg.github.com/tribalfs/${repoName}"
+            if (gprUser && gprToken) {
+                credentials {
+                    username = gprUser
+                    password = gprToken
+                }
+            }
+        }
+    }
+}
+
+def qrAppFiltered = Attribute.of("dev.oneuiproject.oneui.qr-app-filtered", Boolean)
+
+dependencies {
+    attributesSchema {
+        attribute(qrAppFiltered)
+    }
+    artifactTypes {
+        maybeCreate("aar").getAttributes().attribute(qrAppFiltered, false)
+    }
+    registerTransform(FilterOneUiQrAppTransform) {
+        from.attribute(ArtifactTypeDefinition.ARTIFACT_TYPE_ATTRIBUTE, "aar")
+        from.attribute(qrAppFiltered, false)
+        to.attribute(ArtifactTypeDefinition.ARTIFACT_TYPE_ATTRIBUTE, "aar")
+        to.attribute(qrAppFiltered, true)
+    }
+}
+
+configurations.configureEach {
+    if (canBeResolved) {
+        attributes {
+            attribute(qrAppFiltered, true)
+        }
+    }
+}
+
+android {
+    compileSdk = 37
+    namespace = "com.beyondx.romsettings"
+
+    defaultConfig {
+        applicationId = "com.beyondx.romsettings"
+        minSdk = 31
+        targetSdk = 36
+        versionCode = 4
+        versionName = "4.0-ReBeyond"
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled = true
+            shrinkResources = true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_24
+        targetCompatibility = JavaVersion.VERSION_24
+    }
+
+    lint {
+        abortOnError = false
+    }
+}
+
+dependencies {
+    // Minimal One UI Design + SESL9 set ONLY (R8 strips all unused classes & resources!)
+    implementation("io.github.tribalfs:oneui-design:0.9.20+oneui8") {
+        exclude(group: "com.google.android.gms")
+        exclude(group: "com.google.firebase")
+        exclude(group: "com.google.mlkit")
+        exclude(group: "com.google.zxing")
+        exclude(group: "androidx.camera")
+    }
+    implementation "sesl.androidx.appcompat:appcompat:1.8.0+1.0.38-sesl9+rev8"
+    implementation "sesl.androidx.core:core:1.19.0+1.0.29-sesl9+rev6"
+    implementation "sesl.androidx.fragment:fragment:1.9.0+1.0.6-sesl9+rev2"
+    implementation "sesl.androidx.preference:preference:1.2.1+1.0.5-sesl9+rev1"
+    implementation "sesl.androidx.recyclerview:recyclerview:1.4.0+1.0.25-sesl9+rev7"
+    implementation "sesl.com.google.android.material:material:1.14.0+1.0.47-sesl9+rev14"
+}
+
+configurations.implementation {
+    exclude(group: "androidx.core", module: "core")
+    exclude(group: "androidx.core", module: "core-ktx")
+    exclude(group: "androidx.customview", module: "customview")
+    exclude(group: "androidx.coordinatorlayout", module: "coordinatorlayout")
+    exclude(group: "androidx.drawerlayout", module: "drawerlayout")
+    exclude(group: "androidx.viewpager2", module: "viewpager2")
+    exclude(group: "androidx.viewpager", module: "viewpager")
+    exclude(group: "androidx.appcompat", module: "appcompat")
+    exclude(group: "androidx.fragment", module: "fragment")
+    exclude(group: "androidx.fragment", module: "fragment-ktx")
+    exclude(group: "androidx.preference", module: "preference")
+    exclude(group: "androidx.recyclerview", module: "recyclerview")
+    exclude(group: "androidx.slidingpanelayout", module: "slidingpanelayout")
+    exclude(group: "androidx.swiperefreshlayout", module: "swiperefreshlayout")
+    exclude(group: "com.google.android.material", module: "material")
+    exclude(group: "androidx.compose.runtime", module: "runtime-annotation")
+    exclude(group: "androidx.compose.runtime", module: "runtime-annotation-android")
+    exclude(group: "com.google.android.gms")
+    exclude(group: "com.google.firebase")
+    exclude(group: "com.google.mlkit")
+    exclude(group: "com.google.zxing")
+    exclude(group: "androidx.camera")
+}

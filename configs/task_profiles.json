@@ -1,0 +1,433 @@
+{
+  "Attributes": [],
+  "Profiles": [
+    {
+      "Name": "MaxPerformance",
+      "Actions": [
+        {
+          "Name": "JoinCgroup",
+          "Params": {
+            "Controller": "cpu",
+            "Path": "top-app"
+          }
+        },
+        {
+          "Name": "JoinCgroup",
+          "Params": {
+            "Controller": "schedtune",
+            "Path": "top-app"
+          }
+        }
+      ]
+    },
+    {
+      "Name": "HighPerformance",
+      "Actions": [
+        {
+          "Name": "JoinCgroup",
+          "Params": {
+            "Controller": "cpu",
+            "Path": "foreground"
+          }
+        },
+        {
+          "Name": "JoinCgroup",
+          "Params": {
+            "Controller": "schedtune",
+            "Path": "foreground"
+          }
+        }
+      ]
+    },
+    {
+      "Name": "HighPerformanceWI",
+      "Actions": [
+        {
+          "Name": "JoinCgroup",
+          "Params": {
+            "Controller": "cpu",
+            "Path": "foreground_window"
+          }
+        },
+        {
+          "Name": "JoinCgroup",
+          "Params": {
+            "Controller": "schedtune",
+            "Path": "foreground"
+          }
+        }
+      ]
+    },
+    {
+      "Name": "SystemServicePerformance",
+      "Actions": [
+        {
+          "Name": "JoinCgroup",
+          "Params": {
+            "Controller": "cpu",
+            "Path": "foreground-boost"
+          }
+        },
+        {
+          "Name": "JoinCgroup",
+          "Params": {
+            "Controller": "schedtune",
+            "Path": "top-app"
+          }
+        }
+      ]
+    },
+    {
+      "Name": "RealtimePerformance",
+      "Actions": [
+        {
+          "Name": "JoinCgroup",
+          "Params": {
+            "Controller": "cpu",
+            "Path": "rt"
+          }
+        },
+        {
+          "Name": "JoinCgroup",
+          "Params": {
+            "Controller": "schedtune",
+            "Path": "rt"
+          }
+        }
+      ]
+    },
+    {
+      "Name": "CameraServicePerformance",
+      "Actions": [
+        {
+          "Name": "JoinCgroup",
+          "Params": {
+            "Controller": "cpu",
+            "Path": "camera-daemon"
+          }
+        },
+        {
+          "Name": "JoinCgroup",
+          "Params": {
+            "Controller": "schedtune",
+            "Path": "top-app"
+          }
+        }
+      ]
+    },
+    {
+      "Name": "HighEnergySaving",
+      "Actions": [
+        {
+          "Name": "JoinCgroup",
+          "Params": {
+            "Controller": "cpu",
+            "Path": "background"
+          }
+        },
+        {
+          "Name": "JoinCgroup",
+          "Params": {
+            "Controller": "schedtune",
+            "Path": "background"
+          }
+        }
+      ]
+    },
+    {
+      "Name": "ServicePerformance",
+      "Actions": [
+        {
+          "Name": "JoinCgroup",
+          "Params": {
+            "Controller": "cpu",
+            "Path": "system-background"
+          }
+        },
+        {
+          "Name": "JoinCgroup",
+          "Params": {
+            "Controller": "schedtune",
+            "Path": "background"
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Dex2oatPerformance",
+      "Actions": [
+        {
+          "Name": "JoinCgroup",
+          "Params": {
+            "Controller": "cpu",
+            "Path": "dex2oat"
+          }
+        },
+        {
+          "Name": "JoinCgroup",
+          "Params": {
+            "Controller": "schedtune",
+            "Path": "background"
+          }
+        }
+      ]
+    },
+    {
+      "Name": "NormalPerformance",
+      "Actions": [
+        {
+          "Name": "JoinCgroup",
+          "Params": {
+            "Controller": "cpu",
+            "Path": "system"
+          }
+        },
+        {
+          "Name": "JoinCgroup",
+          "Params": {
+            "Controller": "schedtune",
+            "Path": ""
+          }
+        }
+      ]
+    }
+  ],
+  "AggregateProfiles": [
+    {
+      "Name": "SCHED_SP_DEFAULT",
+      "Profiles": [
+        "TimerSlackNormal"
+      ]
+    },
+    {
+      "Name": "SCHED_SP_BACKGROUND",
+      "Profiles": [
+        "HighEnergySaving",
+        "LowIoPriority",
+        "TimerSlackHigh"
+      ]
+    },
+    {
+      "Name": "SCHED_SP_FOREGROUND",
+      "Profiles": [
+        "HighPerformance",
+        "HighIoPriority",
+        "TimerSlackNormal"
+      ]
+    },
+    {
+      "Name": "SCHED_SP_FOREGROUND_WINDOW",
+      "Profiles": [
+        "HighPerformanceWI",
+        "HighIoPriority",
+        "TimerSlackNormal"
+      ]
+    },
+    {
+      "Name": "SCHED_SP_ABNORMAL",
+      "Profiles": [
+        "HighEnergySaving",
+        "LowIoPriority",
+        "TimerSlackHigh"
+      ]
+    },
+    {
+      "Name": "SCHED_SP_MODERATE",
+      "Profiles": [
+        "HighEnergySaving",
+        "LowIoPriority",
+        "TimerSlackHigh"
+      ]
+    },
+    {
+      "Name": "SCHED_SP_FOREGROUND_BOOST",
+      "Profiles": [
+        "SystemServicePerformance",
+        "MaxIoPriority",
+        "TimerSlackNormal"
+      ]
+    },
+    {
+      "Name": "SCHED_SP_TOP_APP",
+      "Profiles": [
+        "MaxPerformance",
+        "MaxIoPriority",
+        "TimerSlackNormal"
+      ]
+    },
+    {
+      "Name": "SCHED_SP_SYSTEM",
+      "Profiles": [
+        "ServicePerformance",
+        "LowIoPriority",
+        "TimerSlackNormal"
+      ]
+    },
+    {
+      "Name": "SCHED_SP_COMPUTE",
+      "Profiles": [
+        "HighPerformance",
+        "ProcessCapacityHigh",
+        "LowIoPriority",
+        "TimerSlackNormal"
+      ]
+    },
+    {
+      "Name": "SCHED_SP_RT_APP",
+      "Profiles": [
+        "RealtimePerformance",
+        "MaxIoPriority",
+        "TimerSlackNormal"
+      ]
+    },
+    {
+      "Name": "CPUSET_SP_DEFAULT",
+      "Profiles": [
+        "TimerSlackNormal",
+        "BackgroundUsage"
+      ]
+    },
+    {
+      "Name": "CPUSET_SP_BACKGROUND",
+      "Profiles": [
+        "HighEnergySaving",
+        "ProcessCapacityLow",
+        "LowIoPriority",
+        "TimerSlackHigh",
+        "BackgroundUsage"
+      ]
+    },
+    {
+      "Name": "CPUSET_SP_FOREGROUND",
+      "Profiles": [
+        "HighPerformance",
+        "ProcessCapacityHigh",
+        "HighIoPriority",
+        "TimerSlackNormal",
+        "BackgroundUsage"
+      ]
+    },
+    {
+      "Name": "CPUSET_SP_FOREGROUND_WINDOW",
+      "Profiles": [
+        "HighPerformanceWI",
+        "ProcessCapacityHighWI",
+        "HighIoPriority",
+        "TimerSlackNormal",
+        "BackgroundUsage"
+      ]
+    },
+    {
+      "Name": "CPUSET_SP_ABNORMAL",
+      "Profiles": [
+        "HighEnergySaving",
+        "ProcessCapacityAbnormal",
+        "LowIoPriority",
+        "TimerSlackHigh",
+        "BackgroundUsage"
+      ]
+    },
+    {
+      "Name": "CPUSET_SP_MODERATE",
+      "Profiles": [
+        "HighEnergySaving",
+        "ProcessCapacityModerate",
+        "LowIoPriority",
+        "TimerSlackHigh",
+        "BackgroundUsage"
+      ]
+    },
+    {
+      "Name": "CPUSET_SP_FOREGROUND_BOOST",
+      "Profiles": [
+        "SystemServicePerformance",
+        "SystemServiceCapacityHigh",
+        "HighIoPriority",
+        "TimerSlackNormal",
+        "BackgroundUsage"
+      ]
+    },
+    {
+      "Name": "CPUSET_SP_TOP_APP",
+      "Profiles": [
+        "MaxPerformance",
+        "ProcessCapacityMax",
+        "MaxIoPriority",
+        "TimerSlackNormal",
+        "TopAppUsage"
+      ]
+    },
+    {
+      "Name": "CPUSET_SP_SYSTEM",
+      "Profiles": [
+        "ServiceCapacityLow",
+        "TimerSlackNormal",
+        "BackgroundUsage"
+      ]
+    },
+    {
+      "Name": "CPUSET_SP_RESTRICTED",
+      "Profiles": [
+        "ServiceCapacityRestricted",
+        "TimerSlackNormal",
+        "BackgroundUsage"
+      ]
+    },
+    {
+      "Name": "Dex2OatBootComplete",
+      "Profiles": [
+        "Dex2oatPerformance",
+        "JoinOlaf",
+        "LowIoPriority",
+        "TimerSlackHigh"
+      ]
+    },
+    {
+      "Name": "Dex2OatBackground",
+      "Profiles": [
+        "Dex2OatBootComplete"
+      ]
+    },
+    {
+      "Name": "OtaProfiles",
+      "Profiles": [
+        "ServiceCapacityLow",
+        "LowIoPriority",
+        "HighEnergySaving"
+      ]
+    },
+    {
+      "Name": "InputPolicy",
+      "Profiles": [
+        "RealTimeInputScheduling",
+        "MaxPerformance",
+        "ProcessCapacityMax",
+        "TimerSlackNormal"
+      ]
+    },
+    {
+      "Name": "CPUSET_LMKD_REAP_TARGET",
+      "Profiles": [
+        "CPUSET_SP_FOREGROUND"
+      ]
+    },
+    {
+      "Name": "SCHED_LMKD_REAP_TARGET",
+      "Profiles": [
+        "SCHED_SP_FOREGROUND"
+      ]
+    },
+    {
+      "Name": "GPIS_HINT_ENABLE",
+      "Profiles": [
+        "GpisSfCpusetEnable"
+      ]
+    },
+    {
+      "Name": "GPIS_HINT_DISABLE",
+      "Profiles": [
+        "GpisSfCpusetDisable"
+      ]
+    }
+  ]
+}

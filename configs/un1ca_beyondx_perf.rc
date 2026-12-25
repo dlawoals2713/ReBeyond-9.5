@@ -1,0 +1,266 @@
+# Exynos 9820 (S10 5G, 8GB RAM, Mali-G76 MP12) Smoothness, Early-Boot Shield & Phase-2 ROM Controls
+# persist.sys.beyondx.perf_mode: 0 = Power Save, 1 = Balanced (default), 2 = Max Performance
+
+service beyondx_postboot_opt /system/bin/sh /system/bin/un1ca_beyondx_perf.sh auto
+    class late_start
+    user shell
+    group shell log
+    seclabel u:r:shell:s0
+    disabled
+    oneshot
+
+service beyondx_aot_now /system/bin/sh /system/bin/un1ca_beyondx_perf.sh force
+    class late_start
+    user shell
+    group shell log
+    seclabel u:r:shell:s0
+    disabled
+    oneshot
+
+service beyondx_apply_keep_apps /system/bin/sh /system/bin/un1ca_beyondx_perf.sh keep_apps
+    class late_start
+    user shell
+    group shell log
+    seclabel u:r:shell:s0
+    disabled
+    oneshot
+
+service beyondx_restart_sysui /system/bin/sh /system/bin/un1ca_beyondx_perf.sh restart_sysui
+    class late_start
+    user shell
+    group shell log
+    seclabel u:r:shell:s0
+    disabled
+    oneshot
+
+# Reduce UFS random-read amplification BEFORE system_server & post-unlock boot storm
+on post-fs-data
+    write /sys/block/sda/queue/read_ahead_kb 128
+    write /sys/block/sda/queue/iostats 0
+    write /sys/block/sda/queue/add_random 0
+
+on property:sys.boot_completed=1
+    # Stop heavy background tracing daemons
+    setprop persist.traced.enable 0
+    setprop debug.perfmond.default.perfetto 0
+    stop traced
+    stop traced_relay
+    stop traced_probes
+    stop perfmond
+
+    # UFS & VM anti-refresh defaults (8GB RAM S10 5G, SELinux-valid nodes only)
+    write /sys/block/sda/queue/read_ahead_kb 128
+    write /sys/block/sda/queue/iostats 0
+    write /sys/block/sda/queue/add_random 0
+    write /proc/sys/vm/swappiness 45
+    write /proc/sys/vm/page-cluster 0
+    write /proc/sys/vm/dirty_ratio 20
+    write /proc/sys/vm/dirty_background_ratio 10
+
+    # Fast schedutil ramp-up across all 3 Exynos 9820 clusters
+    write /sys/devices/system/cpu/cpu0/cpufreq/schedutil/freqvar_up_rate_limit 1
+    write /sys/devices/system/cpu/cpu4/cpufreq/schedutil/freqvar_up_rate_limit 1
+    write /sys/devices/system/cpu/cpu6/cpufreq/schedutil/freqvar_up_rate_limit 1
+    write /sys/devices/system/cpu/cpu0/cpufreq/schedutil/up_rate_limit_us 500
+    write /sys/devices/system/cpu/cpu4/cpufreq/schedutil/up_rate_limit_us 500
+    write /sys/devices/system/cpu/cpu6/cpufreq/schedutil/up_rate_limit_us 500
+    write /dev/stune/top-app/schedtune.ontime_en 1
+    write /dev/stune/top-app/schedtune.util_est_en 1
+    write /dev/stune/top-app/schedtune.prefer_idle 1
+    write /dev/stune/foreground/schedtune.ontime_en 1
+    write /dev/stune/foreground/schedtune.util_est_en 1
+    write /dev/stune/foreground/schedtune.prefer_idle 1
+
+    # Engage 70s Early-Boot Storm Shield (reserves big M4 cores 6-7 for interactive UI!)
+    setprop debug.beyondx.early_boot_shield 1
+
+    # Start post-boot shield controller, device_config & smart AOT compiler
+    start beyondx_postboot_opt
+
+# Early-Boot Storm Shield ON (first 70s after boot, during 300+ proc USER_UNLOCKED storm):
+# Confine background & system-background to 2 little cores (0-1) and foreground services to 0-5
+# so SystemUI, Launcher, and active top-app keep uncontested ownership of big M4 cores 6-7!
+on property:debug.beyondx.early_boot_shield=1
+    write /dev/cpuset/background/cpus 0-1
+    write /dev/cpuset/system-background/cpus 0-1
+    write /dev/cpuset/restricted/cpus 0-1
+    write /dev/cpuset/foreground/cpus 0-5
+    write /dev/cpuset/top-app/cpus 0-7
+    write /dev/stune/background/schedtune.boost 0
+    write /dev/stune/background/schedtune.prefer_idle 0
+    write /dev/stune/foreground/schedtune.boost 5
+    write /dev/stune/top-app/schedtune.prefer_perf 1
+    write /dev/stune/top-app/schedtune.boost 35
+
+# Early-Boot Storm Shield OFF (restores normal cpusets after boot storm settles)
+on property:debug.beyondx.early_boot_shield=0
+    write /dev/cpuset/background/cpus 0-2
+    write /dev/cpuset/system-background/cpus 0-2
+    write /dev/cpuset/restricted/cpus 0-2
+    write /dev/cpuset/foreground/cpus 0-7
+    write /dev/cpuset/top-app/cpus 0-7
+
+on property:debug.beyondx.early_boot_shield=0 && property:persist.sys.beyondx.perf_mode=0
+    write /dev/stune/top-app/schedtune.prefer_perf 0
+    write /dev/stune/top-app/schedtune.boost 0
+    write /dev/stune/foreground/schedtune.prefer_perf 0
+    write /dev/stune/foreground/schedtune.boost 0
+
+on property:debug.beyondx.early_boot_shield=0 && property:persist.sys.beyondx.perf_mode=1
+    write /dev/stune/top-app/schedtune.prefer_perf 1
+    write /dev/stune/top-app/schedtune.boost 12
+    write /dev/stune/foreground/schedtune.prefer_perf 1
+    write /dev/stune/foreground/schedtune.boost 10
+
+on property:debug.beyondx.early_boot_shield=0 && property:persist.sys.beyondx.perf_mode=2
+    write /dev/stune/top-app/schedtune.prefer_perf 1
+    write /dev/stune/top-app/schedtune.boost 30
+    write /dev/stune/foreground/schedtune.prefer_perf 1
+    write /dev/stune/foreground/schedtune.boost 20
+
+on property:debug.beyondx.early_boot_shield=0 && property:persist.sys.beyondx.perf_mode=3
+    write /dev/stune/top-app/schedtune.prefer_perf 1
+    write /dev/stune/top-app/schedtune.boost 35
+    write /dev/stune/foreground/schedtune.prefer_perf 1
+    write /dev/stune/foreground/schedtune.boost 20
+
+# Default perf_mode = 1 (Balanced) when unset
+on property:sys.boot_completed=1 && property:persist.sys.beyondx.perf_mode=
+    setprop persist.sys.beyondx.perf_mode 1
+
+on property:sys.boot_completed=1 && property:persist.sys.beyondx.perf_mode=0
+    write /sys/kernel/ems/eff_mode 1
+    write /sys/devices/system/cpu/cpu0/cpufreq/schedutil/down_rate_limit_us 5000
+    write /sys/devices/system/cpu/cpu4/cpufreq/schedutil/down_rate_limit_us 5000
+    write /sys/devices/system/cpu/cpu6/cpufreq/schedutil/down_rate_limit_us 5000
+    write /sys/devices/system/cpu/cpu0/cpufreq/schedutil/freqvar_st_boost 0
+    write /sys/devices/system/cpu/cpu4/cpufreq/schedutil/freqvar_st_boost 0
+    write /sys/devices/system/cpu/cpu6/cpufreq/schedutil/freqvar_st_boost 0
+    write /dev/stune/top-app/schedtune.prefer_perf 0
+    write /dev/stune/top-app/schedtune.boost 0
+    write /dev/stune/foreground/schedtune.prefer_perf 0
+    write /dev/stune/foreground/schedtune.boost 0
+    write /sys/devices/platform/18500000.mali/dvfs_governor 0
+    write /sys/devices/platform/18500000.mali/dvfs_min_lock 156000
+    write /sys/devices/platform/18500000.mali/dvfs_period 80
+
+on property:sys.boot_completed=1 && property:persist.sys.beyondx.perf_mode=1
+    write /sys/kernel/ems/eff_mode 0
+    write /sys/devices/system/cpu/cpu0/cpufreq/schedutil/freqvar_down_rate_limit 25
+    write /sys/devices/system/cpu/cpu4/cpufreq/schedutil/freqvar_down_rate_limit 25
+    write /sys/devices/system/cpu/cpu6/cpufreq/schedutil/freqvar_down_rate_limit 25
+    write /sys/devices/system/cpu/cpu0/cpufreq/schedutil/down_rate_limit_us 25000
+    write /sys/devices/system/cpu/cpu4/cpufreq/schedutil/down_rate_limit_us 25000
+    write /sys/devices/system/cpu/cpu6/cpufreq/schedutil/down_rate_limit_us 25000
+    write /sys/devices/system/cpu/cpu0/cpufreq/schedutil/freqvar_st_boost 10
+    write /sys/devices/system/cpu/cpu4/cpufreq/schedutil/freqvar_st_boost 15
+    write /sys/devices/system/cpu/cpu6/cpufreq/schedutil/freqvar_st_boost 15
+    write /dev/stune/top-app/schedtune.prefer_perf 1
+    write /dev/stune/top-app/schedtune.boost 12
+    write /dev/stune/foreground/schedtune.prefer_perf 1
+    write /dev/stune/foreground/schedtune.boost 10
+    write /sys/devices/platform/18500000.mali/dvfs_governor 4
+    write /sys/devices/platform/18500000.mali/dvfs_min_lock 200000
+    write /sys/devices/platform/18500000.mali/dvfs_period 20
+
+on property:sys.boot_completed=1 && property:persist.sys.beyondx.perf_mode=2
+    write /sys/kernel/ems/eff_mode 0
+    write /sys/devices/system/cpu/cpu0/cpufreq/schedutil/freqvar_down_rate_limit 40
+    write /sys/devices/system/cpu/cpu4/cpufreq/schedutil/freqvar_down_rate_limit 40
+    write /sys/devices/system/cpu/cpu6/cpufreq/schedutil/freqvar_down_rate_limit 40
+    write /sys/devices/system/cpu/cpu0/cpufreq/schedutil/down_rate_limit_us 50000
+    write /sys/devices/system/cpu/cpu4/cpufreq/schedutil/down_rate_limit_us 50000
+    write /sys/devices/system/cpu/cpu6/cpufreq/schedutil/down_rate_limit_us 50000
+    write /sys/devices/system/cpu/cpu0/cpufreq/schedutil/freqvar_st_boost 25
+    write /sys/devices/system/cpu/cpu4/cpufreq/schedutil/freqvar_st_boost 40
+    write /sys/devices/system/cpu/cpu6/cpufreq/schedutil/freqvar_st_boost 35
+    write /dev/stune/top-app/schedtune.prefer_perf 1
+    write /dev/stune/top-app/schedtune.boost 30
+    write /dev/stune/foreground/schedtune.prefer_perf 1
+    write /dev/stune/foreground/schedtune.boost 20
+    write /sys/devices/platform/18500000.mali/dvfs_governor 4
+    write /sys/devices/platform/18500000.mali/dvfs_min_lock 325000
+    write /sys/devices/platform/18500000.mali/dvfs_period 12
+
+on property:sys.boot_completed=1 && property:persist.sys.beyondx.perf_mode=3
+    write /sys/kernel/ems/eff_mode 0
+    write /sys/devices/system/cpu/cpu0/cpufreq/schedutil/freqvar_down_rate_limit 50
+    write /sys/devices/system/cpu/cpu4/cpufreq/schedutil/freqvar_down_rate_limit 50
+    write /sys/devices/system/cpu/cpu6/cpufreq/schedutil/freqvar_down_rate_limit 50
+    write /sys/devices/system/cpu/cpu0/cpufreq/schedutil/down_rate_limit_us 60000
+    write /sys/devices/system/cpu/cpu4/cpufreq/schedutil/down_rate_limit_us 60000
+    write /sys/devices/system/cpu/cpu6/cpufreq/schedutil/down_rate_limit_us 60000
+    write /sys/devices/system/cpu/cpu0/cpufreq/schedutil/freqvar_st_boost 35
+    write /sys/devices/system/cpu/cpu4/cpufreq/schedutil/freqvar_st_boost 45
+    write /sys/devices/system/cpu/cpu6/cpufreq/schedutil/freqvar_st_boost 45
+    write /dev/stune/top-app/schedtune.prefer_perf 1
+    write /dev/stune/top-app/schedtune.boost 35
+    write /dev/stune/foreground/schedtune.prefer_perf 1
+    write /dev/stune/foreground/schedtune.boost 20
+    write /sys/devices/platform/18500000.mali/dvfs_governor 4
+    write /sys/devices/platform/18500000.mali/dvfs_min_lock 377000
+    write /sys/devices/platform/18500000.mali/dvfs_period 10
+
+# Anti App Refresh (8GB RAM background keep-alive)
+on property:sys.boot_completed=1 && property:persist.sys.beyondx.keep_apps=1
+    write /proc/sys/vm/swappiness 40
+    start beyondx_apply_keep_apps
+
+on property:sys.boot_completed=1 && property:persist.sys.beyondx.keep_apps=0
+    write /proc/sys/vm/swappiness 60
+    start beyondx_apply_keep_apps
+
+# Custom Battery Charge Limit (75 / 80 / 85 / 90 / 100%)
+on property:sys.boot_completed=1 && property:persist.sys.beyondx.charge_limit=75
+    write /sys/class/power_supply/battery/batt_full_capacity 75
+    write /efs/Battery/batt_full_capacity 75
+
+on property:sys.boot_completed=1 && property:persist.sys.beyondx.charge_limit=80
+    write /sys/class/power_supply/battery/batt_full_capacity 80
+    write /efs/Battery/batt_full_capacity 80
+
+on property:sys.boot_completed=1 && property:persist.sys.beyondx.charge_limit=85
+    write /sys/class/power_supply/battery/batt_full_capacity 85
+    write /efs/Battery/batt_full_capacity 85
+
+on property:sys.boot_completed=1 && property:persist.sys.beyondx.charge_limit=90
+    write /sys/class/power_supply/battery/batt_full_capacity 90
+    write /efs/Battery/batt_full_capacity 90
+
+on property:sys.boot_completed=1 && property:persist.sys.beyondx.charge_limit=100
+    write /sys/class/power_supply/battery/batt_full_capacity 100
+    write /efs/Battery/batt_full_capacity 100
+
+# Charging Pause / Bypass Mode (batt_slate_mode)
+on property:sys.boot_completed=1 && property:persist.sys.beyondx.charge_bypass=1
+    write /sys/class/power_supply/battery/batt_slate_mode 1
+
+on property:sys.boot_completed=1 && property:persist.sys.beyondx.charge_bypass=0
+    write /sys/class/power_supply/battery/batt_slate_mode 0
+
+# Game / Benchmark SDHMS Throttling Mitigation (GPU max clock managed cleanly by vendor perf_mode 0/1/2/3)
+on property:sys.boot_completed=1 && property:persist.sys.beyondx.sdhms_relax=1
+    setprop dev.ssrm.turbo true
+    setprop debug.graphics.game_default_frame_rate.disabled true
+    write /sys/class/power_supply/battery/siop_level 100
+
+on property:sys.boot_completed=1 && property:persist.sys.beyondx.sdhms_relax=0
+    setprop dev.ssrm.turbo false
+    setprop debug.graphics.game_default_frame_rate.disabled false
+
+# Outdoor Max Brightness (HBM) Manual Boost
+on property:sys.boot_completed=1 && property:persist.sys.beyondx.hbm_boost=1
+    write /sys/class/lcd/panel/lux 40000
+
+on property:sys.boot_completed=1 && property:persist.sys.beyondx.hbm_boost=0
+    write /sys/class/lcd/panel/lux 0
+
+# On-demand Core UI AOT optimization triggered from ROM Settings
+on property:sys.beyondx.aot_now=1
+    setprop sys.beyondx.aot_now 0
+    start beyondx_aot_now
+
+# Clean SystemUI restart triggered from ReBeyond Settings (Power menu, Punch-Hole VI, Clock Seconds)
+on property:sys.beyondx.restart_sysui=1
+    setprop sys.beyondx.restart_sysui 0
+    start beyondx_restart_sysui
