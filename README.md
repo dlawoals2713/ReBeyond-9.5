@@ -21,29 +21,30 @@ One UI 9.5 Beta 3 (Android 17) ported from the Galaxy S26 Ultra (`SM-S948B`) to 
 | Device | Galaxy S10 5G (`beyondx` / `SM-G977N`, Exynos 9820) |
 | Base Firmware | Galaxy S26 Ultra (`SM-S948B`), `S948BXXU7ZZLC` (One UI 9.5 Beta 3, non-hotfix) |
 | Android / Patch | Android 17 QPR2 (SDK 37) / 2026-12-05 |
-| Kernel | `ReBeyondKRNL v1.6` (OpenELA Linux `4.14.356`, Clang 20 ThinLTO) |
+| Kernel | `ReBeyondKRNL v1.8` (OpenELA Linux `4.14.356`, Clang 20 ThinLTO) |
 | SELinux | Enforcing |
-| Build | Port #70 |
+| Build | Port #94 |
+| Root | **NOT INCLUDED** |
 
 ## Downloads
 
-- **ReBeyond ROM (`ReBeyond.X-9.5_OneUI9.5_Beta3_ZZLC_Boot70.zip`)**: [Download](https://gofile.io/d/NG5V8aaB)
-  - SHA-256: `5b2645cb6491a6d07e06b54412c67bf6035dd710d61004471aa3c7dfaf38835b`
-  - Password: ReBEYOND95RELEASE70
+- **ReBeyond ROM (`ReBeyond.X-9.5_OneUI9.5_Beta3_ZZLC_Boot94.zip`)**: [Download](https://gofile.io/d/NG5V8aaB)
+  - SHA-256: `c9dfb8076449e54221f5c857af5d48d11844807bd20c6defdf2089e35cf7e11c`
+  - Password: ReBEYOND95RELEASE94
 - **`beyondx` Repartitioner & Cleaner ZIP** *(required for first-time installation; please download directly from the original upstream projects)*:
   - ExtremeROM: [Installation Guide](https://github.com/ExtremeXT/ExtremeROM/wiki/Installation-Guide) / [Releases](https://github.com/ExtremeXT/ExtremeROM/releases)
   - ArtisanROM: [Wiki](https://github.com/ArtisanROM/ArtisanROM/wiki) / [Releases](https://github.com/ArtisanROM/ArtisanROM/releases)
 
 ## What's Included
 
-### Kernel & Performance (`ReBeyondKRNL v1.6`)
-- Custom OpenELA `4.14.356` non-KSU kernel built with AOSP Clang 20 ThinLTO, per-CPU EROFS decompression threads, `HZ=300`, and UI compositor `schedtune` boosts.
-- Stock ASV voltages kept untouched for stability across bins, with adjusted TMU PID/OCP limits and GPU thermal throttling raised to 858 MHz.
+### Kernel & Performance (`ReBeyondKRNL v1.8`)
+- Custom OpenELA `4.14.356` non-KSU kernel built with AOSP Clang 20 ThinLTO, per-CPU EROFS decompression threads, `HZ=300`, and UI compositor `schedtune` boosts. KernelSU is not included yet and will be added later.
+- Stock ASV voltages kept untouched for stability across bins, with adjusted TMU PID/OCP limits and GPU capped at a stable 806 MHz with voltage-before-frequency DVFS ordering.
 - 4 selectable performance profiles in ReBeyond Settings:
   - Power Save: `1.74 / 1.90 / 2.08 GHz` CPU, `572 MHz` GPU
   - Balanced: Stock clocks (`1.95 / 2.31 / 2.73 GHz` CPU, `702 MHz` GPU)
   - High Performance: `2.002 / 2.400 / 2.808 GHz` CPU, `806 MHz` GPU
-  - Ultimate (Max OC): `2.106 / 2.400 / 2.912 GHz` CPU, `858 MHz` GPU
+  - Ultimate (Max OC): `2.106 / 2.400 / 2.808 GHz` CPU, `806 MHz` GPU
 - Restored Linux 4.14 `schedtune` mapping in `/vendor/etc/task_profiles.json`, `zstd` zRAM compression, tuned 60 Hz SurfaceFlinger VSYNC budgets, and early-boot background task throttling to keep the UI responsive right after unlock.
 
 ### Galaxy S10 5G Fixes
@@ -99,13 +100,13 @@ Built using `tribalfs/oneui-design` (`0.9.20+oneui8`) and SESL9 with English and
 ### Clean Install
 1. Boot into TWRP.
 2. Flash the `beyondx` Repartitioner + Cleaner ZIP, then Reboot -> Recovery.
-3. Flash `ReBeyond.X-9.5_OneUI9.5_Beta3_ZZLC_Boot70.zip`.
+3. Flash `ReBeyond.X-9.5_OneUI9.5_Beta3_ZZLC_Boot94.zip`.
 4. Go to Wipe -> Format Data -> type `yes`.
 5. Reboot -> System (first boot takes around 1 to 2 minutes).
 
 ### Dirty Flash (from One UI 9.5 Beta 2 / Beta 3)
 1. Boot into TWRP.
-2. Flash `ReBeyond.X-9.5_OneUI9.5_Beta3_ZZLC_Boot70.zip` (caches are cleared automatically).
+2. Flash `ReBeyond.X-9.5_OneUI9.5_Beta3_ZZLC_Boot94.zip` (caches are cleared automatically).
 3. Reboot -> System.
 
 ## Repository Structure
@@ -114,7 +115,7 @@ Built using `tribalfs/oneui-design` (`0.9.20+oneui8`) and SESL9 with English and
 - `tools/`: Porting, patching, EROFS image builder, kernel build/patch scripts, and TWRP ZIP packager:
   - `tools/beyondx_rom_settings/`: ReBeyond Settings Android app source (Java + EN/KO resources).
   - `tools/s10_native_tilt/`: Stock S10 5G multipack tilt and wake-up zoom-out helper for `SpriteWallpaper.apk` and `SystemUI.apk`.
-  - `tools/patch_rebeyond_kernel.py`, `tools/build_rebeyond_kernel.py`, `tools/apply_boot65_vendor_oc.py`: `ReBeyondKRNL v1.6` kernel source patcher, builder, and vendor OC profile setup.
+  - `tools/patch_rebeyond_kernel.py`, `tools/build_rebeyond_kernel.py`, `tools/apply_boot65_vendor_oc.py`: `ReBeyondKRNL v1.8` kernel source patcher, builder, and vendor OC profile setup.
   - `tools/patch_b68_aod_blur.py`, `tools/apply_boot68_aod_blur.py`: AOD auto-brightness, battery cutout alignment, and blur radius cap patchers.
   - `tools/beyondx_hooks/`, `tools/beyondx_fw_hooks/`: `services.jar` and `framework.jar` runtime hooks.
   - `tools/native/`: C shims (`cdsprpc_stub.c`, `face_frontimg_shim.c`).
@@ -122,7 +123,7 @@ Built using `tribalfs/oneui-design` (`0.9.20+oneui8`) and SESL9 with English and
 
 ## Kernel Source & Credits
 
-- **Linux Kernel (`ReBeyondKRNL v1.6`, GPLv2)**: Built from `Android-Artisan/android_kernel_samsung_exynos9820` (`OpenELA 4.14.356`). All source modifications applied for `ReBeyondKRNL v1.6` are included in `tools/patch_rebeyond_kernel.py` and `tools/build_rebeyond_kernel.py`.
+- **Linux Kernel (`ReBeyondKRNL v1.8`, GPLv2)**: Built from `Android-Artisan/android_kernel_samsung_exynos9820` (`OpenELA 4.14.356`). All source modifications applied for `ReBeyondKRNL v1.8` are included in `tools/patch_rebeyond_kernel.py` and `tools/build_rebeyond_kernel.py`.
 - **tribalfs (`oneui-design`, `sesl-androidx`, `sesl-material-components-android`, MIT / Apache 2.0)**: UI components used in ReBeyond Settings.
 - **ArtisanROM / Android-Artisan (GPLv3 / Kernel: GPLv2)**: Exynos 9820 kernel source base, `KnoxPatchHooks` reference, and `beyondx` repartitioner/cleaner.
 - **Creeeeger (`9820_kernel`, GPLv2)**: Exynos 9820 G3D / DVFS table extension reference.

@@ -16,7 +16,7 @@ import zipfile
 from pathlib import Path
 
 REL = Path("/mnt/d/Work/release")
-OUT_ZIP = REL / "ReBeyond.X-9.5_OneUI9.5_Beta3_ZZLC_Boot70.zip"
+OUT_ZIP = REL / "ReBeyond.X-9.5_OneUI9.5_Beta3_ZZLC_Boot94.zip"
 README = REL / "README_INSTALL.txt"
 
 BOOT_IMG = REL / "boot_rebeyond_v1.img"
@@ -45,7 +45,7 @@ def make_update_binary(sys_chunks: list, sizes: dict) -> str:
         for name in sys_chunks
     )
     return f'''#!/sbin/sh
-# ReBeyond.X-9.5 (Galaxy S10 5G SM-G977N/B) One UI 9.5 Beta 3 (ZZLC / Port #70 Final) TWRP Installer
+# ReBeyond.X-9.5 (Galaxy S10 5G SM-G977N/B) One UI 9.5 Beta 3 (ZZLC / Port #94 Final) TWRP Installer
 OUTFD="$2"
 ZIPFILE="$3"
 
@@ -69,7 +69,7 @@ ui_print "=========================================="
 ui_print "  ReBeyond ROM (ReBeyond.X-9.5)"
 ui_print "  Galaxy S10 5G (beyondx)"
 ui_print "  One UI 9.5 Beta 3 (S948BXXU7ZZLC)"
-ui_print "  ReBeyondKRNL v1.6 | Port #70 Final"
+ui_print "  ReBeyondKRNL v1.8 | Port #94 Final"
 ui_print "=========================================="
 ui_print " "
 set_progress 0.05
@@ -128,8 +128,8 @@ umount /system      2>/dev/null || true
 umount /vendor      2>/dev/null || true
 umount /product     2>/dev/null || true
 
-# 5. Flash boot.img & dtb.img (ReBeyondKRNL v1.6 OpenELA 4.14.356 Clang 20 ThinLTO; dtbo untouched!)
-ui_print "[1/5] Flashing boot.img (ReBeyondKRNL v1.6)..."
+# 5. Flash boot.img & dtb.img (ReBeyondKRNL v1.8 OpenELA 4.14.356 Clang 20 ThinLTO; dtbo untouched!)
+ui_print "[1/5] Flashing boot.img (ReBeyondKRNL v1.8)..."
 unzip -p "$ZIPFILE" "images/boot.img" | dd of="$BLK_BOOT" bs=4194304 || abort "Failed to flash boot.img!"
 sync
 set_progress 0.18
@@ -257,12 +257,12 @@ def main():
     # Write README_INSTALL.txt
     readme_txt = f"""====================================================================
   ReBeyond ROM (ReBeyond.X-9.5) — Galaxy S10 5G (SM-G977N / beyondx)
-  One UI 9.5 Beta 3 (S948BXXU7ZZLC / Android 17) — Port #70 Final
+  One UI 9.5 Beta 3 (S948BXXU7ZZLC / Android 17) — Port #94 Final
 ====================================================================
 
 [Included Partitions]
-- boot.img    : ReBeyondKRNL v1.6 (OpenELA 4.14.356, Clang 20 ThinLTO, SELinux Enforcing, EROFS pcpu, HZ=300)
-- dtb.img     : Exynos 9820 4-Tier CPU/GPU OC DTB (up to 2.912 GHz CPU / 858 MHz Mali-G76 MP12; stock dtbo preserved)
+- boot.img    : ReBeyondKRNL v1.8 (OpenELA 4.14.356, Clang 20 ThinLTO, SELinux Enforcing, EROFS pcpu, HZ=300)
+- dtb.img     : Exynos 9820 4-Tier CPU/GPU OC DTB (up to 2.81 GHz CPU / 806 MHz Mali-G76 MP12; stock dtbo preserved)
 - vendor.img  : 4-Tier OC Profiles + SchedTune bridge + zstd zram + zero-stall 60Hz VSYNC
 - product.img : One UI 9.5 Beta 3 (S948BXXU7ZZLC)
 - system.img  : One UI 9.5 Beta 3 (S10 5G pill cutout + AOD battery alignment, 4-step LPM AOD auto-brightness, native S10 5G multipack + tilt + zoom-out, Mali blur cap, Chrome fix, Knox bypass, One UI Design / SESL9 ReBeyond Settings EN/KO + About)

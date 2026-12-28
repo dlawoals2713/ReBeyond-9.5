@@ -45,13 +45,13 @@ def main():
 
     make_base = ["make", "LLVM=1", "LLVM_IAS=1", "ARCH=arm64", "O=out", f"-j{jobs}"]
 
-    print(f"=== [1/4] Generating ReBeyondKRNL-v1.6 .config (beyondx, KSU=n, jobs={jobs}) ===", flush=True)
+    print(f"=== [1/4] Generating ReBeyondKRNL-v1.8 .config (beyondx, KSU=n, jobs={jobs}) ===", flush=True)
     subprocess.run(make_base + ["exynos9820_defconfig", "beyondx.config"], env=env, check=True)
 
     # Verify critical config options before compiling!
     cfg = (OUT / ".config").read_text(encoding="utf-8")
     for req in [
-        'CONFIG_LOCALVERSION="-ReBeyondKRNL-v1.6"',
+        'CONFIG_LOCALVERSION="-ReBeyondKRNL-v1.8"',
         "CONFIG_EROFS_FS=y",
         "CONFIG_EROFS_FS_ZIP=y",
         "CONFIG_EROFS_FS_PCPU_KTHREAD=y",
@@ -77,10 +77,10 @@ def main():
 
     # Verify compiled Image & DTB strings!
     img_bytes = img_path.read_bytes()
-    assert b"ReBeyondKRNL-v1.6" in img_bytes, "ReBeyondKRNL-v1.6 banner missing in Image!"
+    assert b"ReBeyondKRNL-v1.8" in img_bytes, "ReBeyondKRNL-v1.8 banner missing in Image!"
     dtb_bytes = dtb_raw.read_bytes()
     assert b"gpu_dvfs_table" in dtb_bytes, "gpu_dvfs_table missing in compiled DTB!"
-    print("  [+++] Verified 'ReBeyondKRNL-v1.6' in Image and 'gpu_dvfs_table' in exynos9820.dtb!", flush=True)
+    print("  [+++] Verified 'ReBeyondKRNL-v1.8' in Image and 'gpu_dvfs_table' in exynos9820.dtb!", flush=True)
 
     print("\n=== [3/4] Packing dtb_rebeyond_v1.img & boot_rebeyond_v1.img ===", flush=True)
     bdir = SRC / "build/out/beyondx_rebeyond"

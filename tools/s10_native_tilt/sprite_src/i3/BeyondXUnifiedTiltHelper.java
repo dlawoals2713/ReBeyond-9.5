@@ -9,6 +9,8 @@ import android.graphics.ColorMatrix;
 import android.graphics.ColorMatrixColorFilter;
 import android.graphics.Matrix;
 import android.graphics.Paint;
+import android.graphics.PorterDuff;
+import android.graphics.RectF;
 import android.hardware.Sensor;
 import android.hardware.SensorEvent;
 import android.hardware.SensorEventListener;
@@ -30,14 +32,15 @@ import java.util.WeakHashMap;
  * 1:1 Authentic Galaxy S10 5G TiltColorController injected natively into One UI 9.5
  * SpriteWallpaper UnifiedWallpaperService ImageEngine (i3.f).
  *
- * Features:
- * - Activates ONLY on Lock Screen (which & 2 != 0) when a native Galaxy Themes multipack with
- *   ?tilt=true (Default 13-wallpaper pack / Galaxy picks) is active.
- * - Authentic S10 5G wake-up zoom-out enter animation when waking from OFF or AOD_WITHOUT_WALLPAPER
- *   (NOT Full-Screen AOD): 1000ms PathInterpolator(0.17, 0.17, 0.0, 1.0), scale 1.1x -> 1.0x,
- *   hue -30 deg -> 0 deg, saturation 1.2 -> 1.0, alpha kept at 255 (zero black flash).
- * - Authentic S10 5G horizontal-only 0x1002b interrupt gyro tilt (+/-30 deg hue, 0px vertical shift).
- * - Zero HWUI teardown hiccup via isTiltActive() guard in i3/f.smali.
+ * Boot #74 fixes:
+ * - Auto-arms 1.1x / -30deg / 1.2sat directly inside drawWithTilt() whenever a fresh multipack
+ *   ImageEngine renders while display is OFF or AOD_WITHOUT_WALLPAPER, eliminating the 1.0x -> 1.1x
+ *   zoom-in bounce ("들썩임") on wake.
+ * - Never blits stale mCachedBitmap in pauseAndResetOnMain(true) and guards all callbacks with
+ *   mDestroyed + mEpoch so a destroyed previous multipack engine can never flash the old wallpaper.
+ * Boot #78 fixes:
+ * - Restores full native QHD+ resolution for the tilt animation cache (eliminates blurry 900px
+ *   downscaling when tilting left/right while keeping zero-decode GPU blits & Boot #74/#75 fixes).
  */
 public final class BeyondXUnifiedTiltHelper implements SensorEventListener, Choreographer.FrameCallback {
     private static final String TAG = "BeyondXUnifiedTilt";
@@ -62,6 +65,10 @@ public final class BeyondXUnifiedTiltHelper implements SensorEventListener, Chor
     private static final WeakHashMap<f, BeyondXUnifiedTiltHelper> sMap = new WeakHashMap<>();
     private static Method sSemGetUriMethod;
     private static boolean sSemGetUriChecked = false;
+    // Boot #87: Cross-engine handoff so even if MultipackEngine swaps ImageEngine during
+    // a quick Normal-AOD sleep -> immediate wake (while displayState is already ON),
+    // the newly attached ImageEngine STILL renders frame 1 at 1.1x and runs the zoom-out!
+    private static volatile boolean sPendingNonWallpaperEnter = false;
 
     private final f mEngine;
     private final Context mContext;
@@ -70,11 +77,13 @@ public final class BeyondXUnifiedTiltHelper implements SensorEventListener, Chor
     private final Sensor mGyroSensor;
     private final boolean mUsingInterruptGyro;
 
+    private volatile boolean mDestroyed = false;
     private volatile boolean mTiltEnabled = false;
     private volatile boolean mVisible = false;
     private volatile boolean mDisplayOn = true;
     private volatile boolean mArmedEnterAnim = false;
     private volatile boolean mEnterRunning = false;
+    private volatile int mEpoch = 0;
     private long mEnterStartMs = 0L;
 
     private boolean mSensorRegistered = false;
@@ -92,11 +101,13 @@ public final class BeyondXUnifiedTiltHelper implements SensorEventListener, Chor
     private volatile float mHue = 0f;
     private volatile float mSaturation = 1.0f;
 
-    // Cached frame for zero-decode <1ms GPU tilt/zoom redraws
+    // Cached frame for zero-decode fast GPU tilt/zoom redraws
     private final Object mCacheLock = new Object();
     private Bitmap mCachedBitmap;
     private int mLastSrcIdentity = 0;
     private int mLastSrcGenId = -1;
+    private float mCacheOffsetX = 0f;
+    private float mCacheOffsetY = 0f;
     private final Matrix mCachedMatrix = new Matrix();
 
     private final Paint mTiltPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
@@ -104,11 +115,12 @@ public final class BeyondXUnifiedTiltHelper implements SensorEventListener, Chor
     private final float[] mHueMatArr = new float[25];
     private float mLastFilterHue = Float.NaN;
     private float mLastFilterSat = Float.NaN;
+    private volatile Integer mDimColor = null;
 
     private final Runnable mResumeSensorTask = new Runnable() {
         @Override
         public void run() {
-            if (mVisible && mDisplayOn && mTiltEnabled && !mEnterRunning) {
+            if (!mDestroyed && mVisible && mDisplayOn && mTiltEnabled && !mEnterRunning) {
                 resumeSensorOnMain();
             }
         }
@@ -117,7 +129,10 @@ public final class BeyondXUnifiedTiltHelper implements SensorEventListener, Chor
     private final Runnable mEnterFallbackTask = new Runnable() {
         @Override
         public void run() {
-            if (mArmedEnterAnim && mDisplayOn && mTiltEnabled && !mEnterRunning) {
+            if (mDestroyed) return;
+            boolean dispOn = mDisplayOn || isStateOn(mEngine.getDisplayState());
+            if (dispOn) mDisplayOn = true;
+            if (mArmedEnterAnim && dispOn && mTiltEnabled && !mEnterRunning) {
                 if (mVisible || mEngine.isVisible()) {
                     mVisible = true;
                     startEnterAnimationOnMain();
@@ -221,7 +236,7 @@ public final class BeyondXUnifiedTiltHelper implements SensorEventListener, Chor
     public static boolean isTiltActive(f engine) {
         if (engine == null) return false;
         BeyondXUnifiedTiltHelper h = getExisting(engine);
-        return h != null && h.mTiltEnabled;
+        return h != null && !h.mDestroyed && h.mTiltEnabled;
     }
 
     public static void drawWithTilt(f engine, Canvas canvas, Bitmap bitmap, Matrix matrix, Paint paint) {
@@ -240,39 +255,66 @@ public final class BeyondXUnifiedTiltHelper implements SensorEventListener, Chor
 
         try {
             BeyondXUnifiedTiltHelper h = getOrCreate(engine);
+            if (h.mDestroyed) {
+                canvas.drawBitmap(bitmap, matrix, paint);
+                return;
+            }
             h.mTiltEnabled = true;
             h.mVisible = engine.isVisible();
             Object ds = engine.getDisplayState();
             h.mDisplayOn = isStateOn(ds);
 
-            // Keep wallpaper pre-staged at 1.1x / -30deg / 1.2 sat whenever enter zoom-out is armed
-            // (BOTH while sleeping AND during the first wake frame before startEnterAnimationOnMain runs)
-            // so ZERO 1.0x frame can ever flash before the 1.1x -> 1.0x zoom-out!
+            // CRITICAL (Boot #74): SwitchableWallpaperService destroys the old ImageEngine and
+            // creates a brand-new ImageEngine for the next multipack image while display is OFF /
+            // AOD_WITHOUT_WALLPAPER. Auto-arm and pre-stage 1.1x / -30deg / 1.2sat right here so
+            // the hidden Surface ALREADY holds the NEW wallpaper zoomed-in before wake!
             if (isStateAodWithWallpaper(ds)) {
+                sPendingNonWallpaperEnter = false;
                 h.mArmedEnterAnim = false;
                 h.mScale = 1.0f;
                 h.mHue = 0f;
                 h.mSaturation = 1.0f;
                 h.mTiltScale = 0f;
-            } else if (h.mArmedEnterAnim && !h.mEnterRunning) {
+            } else if (isStateNonWallpaperSleep(ds)) {
+                sPendingNonWallpaperEnter = true;
+                h.mArmedEnterAnim = true;
+                h.mEnterRunning = false;
+                h.mScale = ENTER_SCALE_START;
+                h.mHue = ENTER_HUE_START;
+                h.mSaturation = ENTER_SAT_START;
+                h.mTiltScale = 0f;
+            } else if ((h.mArmedEnterAnim || (h.mDisplayOn && sPendingNonWallpaperEnter)) && !h.mEnterRunning) {
+                h.mArmedEnterAnim = true;
                 h.mScale = ENTER_SCALE_START;
                 h.mHue = ENTER_HUE_START;
                 h.mSaturation = ENTER_SAT_START;
                 h.mTiltScale = 0f;
             }
 
-            h.updateCachedFrame(bitmap, matrix);
-            h.drawOnCanvas(canvas, bitmap, matrix, paint);
+            h.refreshDimColor();
+            h.updateCachedFrame(bitmap, matrix, canvas.getWidth(), canvas.getHeight());
+            Bitmap drawBmp = bitmap;
+            Matrix drawMat = matrix;
+            if (canvas.isHardwareAccelerated()) {
+                synchronized (h.mCacheLock) {
+                    if (h.mCachedBitmap != null && !h.mCachedBitmap.isRecycled()) {
+                        drawBmp = h.mCachedBitmap;
+                        drawMat = h.mCachedMatrix;
+                    }
+                }
+            }
+            h.drawOnCanvas(canvas, drawBmp, drawMat);
 
             if (h.mVisible && h.mDisplayOn && !h.mEnterRunning) {
-                if (h.mArmedEnterAnim) {
+                if (h.mArmedEnterAnim || sPendingNonWallpaperEnter) {
+                    h.mArmedEnterAnim = true;
                     if (Looper.myLooper() == Looper.getMainLooper()) {
                         h.startEnterAnimationOnMain();
                     } else {
                         h.mMainHandler.post(new Runnable() {
                             @Override
                             public void run() {
-                                if (h.mArmedEnterAnim && h.mVisible && h.mDisplayOn && h.mTiltEnabled) {
+                                if (!h.mDestroyed && (h.mArmedEnterAnim || sPendingNonWallpaperEnter) && h.mVisible && h.mDisplayOn && h.mTiltEnabled && !h.mEnterRunning) {
                                     h.startEnterAnimationOnMain();
                                 }
                             }
@@ -281,6 +323,10 @@ public final class BeyondXUnifiedTiltHelper implements SensorEventListener, Chor
                 } else if (!h.mSensorRegistered) {
                     h.scheduleResumeSensor(200L);
                 }
+            } else if (h.mDisplayOn && !h.mVisible && (h.mArmedEnterAnim || sPendingNonWallpaperEnter) && !h.mEnterRunning) {
+                h.mArmedEnterAnim = true;
+                h.mMainHandler.removeCallbacks(h.mEnterFallbackTask);
+                h.mMainHandler.postDelayed(h.mEnterFallbackTask, 80L);
             }
         } catch (Throwable t) {
             Log.e(TAG, "drawWithTilt fallback", t);
@@ -297,13 +343,18 @@ public final class BeyondXUnifiedTiltHelper implements SensorEventListener, Chor
             return;
         }
         BeyondXUnifiedTiltHelper h = getOrCreate(engine);
+        if (h.mDestroyed) return;
         h.mTiltEnabled = true;
         h.mVisible = visible;
         Object ds = engine.getDisplayState();
         h.mDisplayOn = isStateOn(ds);
+        if (visible) {
+            h.refreshDimColor();
+        }
 
         if (visible && h.mDisplayOn) {
-            if (h.mArmedEnterAnim) {
+            if (h.mArmedEnterAnim || (sPendingNonWallpaperEnter && !h.mEnterRunning)) {
+                h.mArmedEnterAnim = true;
                 h.mScale = ENTER_SCALE_START;
                 h.mHue = ENTER_HUE_START;
                 h.mSaturation = ENTER_SAT_START;
@@ -315,7 +366,7 @@ public final class BeyondXUnifiedTiltHelper implements SensorEventListener, Chor
                     h.mMainHandler.post(new Runnable() {
                         @Override
                         public void run() {
-                            if (h.mArmedEnterAnim && h.mVisible && h.mDisplayOn && h.mTiltEnabled) {
+                            if (!h.mDestroyed && (h.mArmedEnterAnim || sPendingNonWallpaperEnter) && h.mVisible && h.mDisplayOn && h.mTiltEnabled && !h.mEnterRunning) {
                                 h.startEnterAnimationOnMain();
                             }
                         }
@@ -324,9 +375,20 @@ public final class BeyondXUnifiedTiltHelper implements SensorEventListener, Chor
             } else if (!h.mEnterRunning) {
                 h.scheduleResumeSensor(260L);
             }
+        } else if (visible && (h.mArmedEnterAnim || sPendingNonWallpaperEnter) && !h.mDisplayOn) {
+            h.mArmedEnterAnim = true;
+            h.mScale = ENTER_SCALE_START;
+            h.mHue = ENTER_HUE_START;
+            h.mSaturation = ENTER_SAT_START;
+            h.mTiltScale = 0f;
+            h.mMainHandler.removeCallbacks(h.mEnterFallbackTask);
+            h.mMainHandler.postDelayed(h.mEnterFallbackTask, 120L);
         } else if (!visible) {
-            // Preserve pre-staged 1.1x enter state when screen is OFF / AOD_WITHOUT_WALLPAPER
-            boolean keepPreStaged = h.mArmedEnterAnim && isStateNonWallpaperSleep(ds);
+            if (h.mEnterRunning && (SystemClock.uptimeMillis() - h.mEnterStartMs) < 250L && !isStateAodWithWallpaper(ds)) {
+                sPendingNonWallpaperEnter = true;
+                h.mArmedEnterAnim = true;
+            }
+            boolean keepPreStaged = (h.mArmedEnterAnim || sPendingNonWallpaperEnter) && !isStateAodWithWallpaper(ds);
             h.pauseAndResetOnMain(keepPreStaged);
         }
     }
@@ -340,10 +402,13 @@ public final class BeyondXUnifiedTiltHelper implements SensorEventListener, Chor
             h = getOrCreate(engine);
             h.mTiltEnabled = true;
         }
+        if (h.mDestroyed) return;
 
         if (isStateNonWallpaperSleep(newState)) {
             // Entering OFF or AOD_WITHOUT_WALLPAPER (NOT Full-Screen AOD):
-            // Synchronously arm 1.1x pre-stage & pre-render 1.1x into Surface so wake NEVER flashes 1.0x!
+            // Arm both instance & static cross-engine flag so even a freshly swapped ImageEngine
+            // that finishes decoding after wake STILL executes the 1.1x -> 1.0x zoom-out!
+            sPendingNonWallpaperEnter = true;
             h.mDisplayOn = false;
             h.mArmedEnterAnim = true;
             h.mScale = ENTER_SCALE_START;
@@ -356,7 +421,7 @@ public final class BeyondXUnifiedTiltHelper implements SensorEventListener, Chor
         }
 
         if (isStateAodWithWallpaper(newState)) {
-            // Entering Full-Screen AOD: do NOT arm zoom-out; ensure clean 1.0x neutral frame
+            sPendingNonWallpaperEnter = false;
             h.mDisplayOn = false;
             h.mArmedEnterAnim = false;
             h.mMainHandler.removeCallbacks(h.mEnterFallbackTask);
@@ -364,10 +429,13 @@ public final class BeyondXUnifiedTiltHelper implements SensorEventListener, Chor
             h.pauseAndResetOnMain(false);
             if (wasZoomed) {
                 final BeyondXUnifiedTiltHelper ref = h;
+                final int epochSnap = h.mEpoch;
                 h.mMainHandler.post(new Runnable() {
                     @Override
                     public void run() {
-                        ref.redrawCachedFrameForce();
+                        if (!ref.mDestroyed && ref.mEpoch == epochSnap && !ref.mDisplayOn) {
+                            ref.redrawCachedFrameForce();
+                        }
                     }
                 });
             }
@@ -376,8 +444,9 @@ public final class BeyondXUnifiedTiltHelper implements SensorEventListener, Chor
 
         if (isStateOn(newState)) {
             h.mDisplayOn = true;
+            h.refreshDimColor();
             if (isStateAodWithWallpaper(oldState)) {
-                // Waking from Full-Screen AOD -> Lock: skip zoom-out, just resume gyro cleanly
+                sPendingNonWallpaperEnter = false;
                 h.mArmedEnterAnim = false;
                 h.mMainHandler.removeCallbacks(h.mEnterFallbackTask);
                 h.mScale = 1.0f;
@@ -386,14 +455,14 @@ public final class BeyondXUnifiedTiltHelper implements SensorEventListener, Chor
                 if (h.mVisible && h.mTiltEnabled) {
                     h.scheduleResumeSensor(280L);
                 }
-            } else if (isStateNonWallpaperSleep(oldState) || h.mArmedEnterAnim) {
-                // Waking from OFF or AOD_WITHOUT_WALLPAPER -> Lock!
+            } else if (isStateNonWallpaperSleep(oldState) || h.mArmedEnterAnim || sPendingNonWallpaperEnter) {
                 h.mArmedEnterAnim = true;
                 h.mScale = ENTER_SCALE_START;
                 h.mHue = ENTER_HUE_START;
                 h.mSaturation = ENTER_SAT_START;
                 h.mTiltScale = 0f;
-                if (h.mVisible && h.mTiltEnabled) {
+                if ((h.mVisible || engine.isVisible()) && h.mTiltEnabled) {
+                    h.mVisible = true;
                     h.mMainHandler.removeCallbacks(h.mEnterFallbackTask);
                     if (Looper.myLooper() == Looper.getMainLooper()) {
                         h.startEnterAnimationOnMain();
@@ -402,17 +471,15 @@ public final class BeyondXUnifiedTiltHelper implements SensorEventListener, Chor
                         h.mMainHandler.post(new Runnable() {
                             @Override
                             public void run() {
-                                if (ref.mArmedEnterAnim && ref.mVisible && ref.mDisplayOn && ref.mTiltEnabled) {
+                                if (!ref.mDestroyed && (ref.mArmedEnterAnim || sPendingNonWallpaperEnter) && ref.mVisible && ref.mDisplayOn && ref.mTiltEnabled && !ref.mEnterRunning) {
                                     ref.startEnterAnimationOnMain();
                                 }
                             }
                         });
                     }
                 } else {
-                    // Wait for onVisibilityChanged(true) which arrives ~400ms after OFF->ON;
-                    // safety fallback in case visibility is already true without callback.
                     h.mMainHandler.removeCallbacks(h.mEnterFallbackTask);
-                    h.mMainHandler.postDelayed(h.mEnterFallbackTask, 650L);
+                    h.mMainHandler.postDelayed(h.mEnterFallbackTask, 80L);
                 }
             } else if (h.mVisible && h.mTiltEnabled && !h.mEnterRunning) {
                 h.scheduleResumeSensor(260L);
@@ -427,35 +494,77 @@ public final class BeyondXUnifiedTiltHelper implements SensorEventListener, Chor
             h = sMap.remove(engine);
         }
         if (h != null) {
+            h.mDestroyed = true;
             h.disableAndClearCache();
         }
     }
 
     // =========================================================================
-    // Frame Cache & GPU Blit
+    // Frame Cache & GPU Blit (100% Native QHD+ Pixels, Lossless Viewport Crop +
+    // GPU-Resident Bitmap.Config.HARDWARE AFBC Texture — ZERO Downscaling!)
     // =========================================================================
 
-    private void updateCachedFrame(Bitmap src, Matrix matrix) {
+    private void updateCachedFrame(Bitmap src, Matrix matrix, int canvasW, int canvasH) {
         synchronized (mCacheLock) {
             int id = System.identityHashCode(src);
             int gen = src.getGenerationId();
             if (mCachedBitmap == null || mCachedBitmap.isRecycled()
                     || id != mLastSrcIdentity || gen != mLastSrcGenId) {
                 Bitmap copy = null;
+                float offX = 0f;
+                float offY = 0f;
                 try {
-                    Bitmap.Config cfg = src.getConfig();
-                    if (cfg == null || cfg == Bitmap.Config.HARDWARE) {
-                        cfg = Bitmap.Config.ARGB_8888;
+                    int sw = src.getWidth();
+                    int sh = src.getHeight();
+                    Bitmap work = src;
+                    boolean needRecycleWork = false;
+                    // Losslessly trim ONLY invisible off-screen horizontal/vertical margins
+                    // (1:1 exact source pixels, zero resampling/downscaling!)
+                    if (matrix != null && canvasW > 0 && canvasH > 0 && sw > 0 && sh > 0) {
+                        Matrix inv = new Matrix();
+                        if (matrix.invert(inv)) {
+                            float pad = Math.max(canvasW, canvasH) * 0.12f;
+                            RectF vis = new RectF(-pad, -pad, canvasW + pad, canvasH + pad);
+                            inv.mapRect(vis);
+                            int cx = Math.max(0, (int) Math.floor(vis.left));
+                            int cy = Math.max(0, (int) Math.floor(vis.top));
+                            int cr = Math.min(sw, (int) Math.ceil(vis.right));
+                            int cb = Math.min(sh, (int) Math.ceil(vis.bottom));
+                            int cw = cr - cx;
+                            int ch = cb - cy;
+                            if (cw > 64 && ch > 64 && ((long) cw * ch) < ((long) sw * sh * 85L / 100L)) {
+                                work = Bitmap.createBitmap(src, cx, cy, cw, ch);
+                                needRecycleWork = (work != src);
+                                offX = cx;
+                                offY = cy;
+                            }
+                        }
                     }
-                    copy = src.copy(cfg, false);
+                    // Promote to GPU-resident HARDWARE bitmap (AFBC VRAM, zero per-frame CPU->GPU upload!)
+                    try {
+                        copy = work.copy(Bitmap.Config.HARDWARE, false);
+                    } catch (Throwable ignored) {
+                        copy = null;
+                    }
+                    if (copy == null) {
+                        Bitmap.Config cfg = work.getConfig();
+                        if (cfg == null || cfg == Bitmap.Config.HARDWARE) {
+                            cfg = Bitmap.Config.ARGB_8888;
+                        }
+                        copy = work.copy(cfg, false);
+                    }
+                    if (needRecycleWork && work != null && work != copy && !work.isRecycled()) {
+                        work.recycle();
+                    }
                 } catch (Throwable t) {
                     Log.w(TAG, "Failed copying tilt cache bitmap", t);
                 }
                 if (copy != null) {
-                    if (mCachedBitmap != null && !mCachedBitmap.isRecycled()) {
-                        mCachedBitmap.recycle();
-                    }
+                    // Never manually recycle() HARDWARE bitmaps (RenderThread / doFrame may still
+                    // hold an async DisplayList reference); let NativeAllocationRegistry free VRAM safely.
                     mCachedBitmap = copy;
+                    mCacheOffsetX = offX;
+                    mCacheOffsetY = offY;
                     mLastSrcIdentity = id;
                     mLastSrcGenId = gen;
                 }
@@ -465,25 +574,41 @@ public final class BeyondXUnifiedTiltHelper implements SensorEventListener, Chor
             } else {
                 mCachedMatrix.reset();
             }
+            if (mCacheOffsetX != 0f || mCacheOffsetY != 0f) {
+                mCachedMatrix.preTranslate(mCacheOffsetX, mCacheOffsetY);
+            }
         }
     }
 
     private void disableAndClearCache() {
         mTiltEnabled = false;
         mArmedEnterAnim = false;
+        mEnterRunning = false;
+        mEpoch++;
+        mMainHandler.removeCallbacks(mResumeSensorTask);
         mMainHandler.removeCallbacks(mEnterFallbackTask);
         pauseAndResetOnMain(false);
         synchronized (mCacheLock) {
-            if (mCachedBitmap != null && !mCachedBitmap.isRecycled()) {
-                mCachedBitmap.recycle();
-            }
+            // Release reference without manual recycle() so in-flight RenderThread/doFrame draws
+            // never hit libhwui fatal "cannot access an invalid/free'd bitmap here!".
             mCachedBitmap = null;
             mLastSrcIdentity = 0;
             mLastSrcGenId = -1;
+            mCacheOffsetX = 0f;
+            mCacheOffsetY = 0f;
         }
     }
 
-    private void drawOnCanvas(Canvas canvas, Bitmap bmp, Matrix matrix, Paint fallbackPaint) {
+    private void refreshDimColor() {
+        try {
+            mDimColor = mEngine.f(mEngine.getSourceWhich());
+        } catch (Throwable ignored) {
+            mDimColor = null;
+        }
+    }
+
+    private void drawOnCanvas(Canvas canvas, Bitmap bmp, Matrix matrix) {
+        if (canvas == null || bmp == null || bmp.isRecycled()) return;
         float tilt = mTiltScale;
         float hue = mHue;
         float scale = mScale;
@@ -492,45 +617,49 @@ public final class BeyondXUnifiedTiltHelper implements SensorEventListener, Chor
         boolean hasTilt = Math.abs(tilt) >= 0.0005f;
         boolean hasColor = Math.abs(hue) >= 0.05f || Math.abs(sat - 1.0f) >= 0.002f;
 
-        if (!hasScale && !hasTilt && !hasColor) {
-            canvas.drawBitmap(bmp, matrix, fallbackPaint != null ? fallbackPaint : mTiltPaint);
-            return;
-        }
-
-        Paint p = fallbackPaint != null ? fallbackPaint : mTiltPaint;
         if (hasColor) {
             updateColorFilterIfNeeded(hue, sat);
-            p = mTiltPaint;
-        } else {
+        } else if (mLastFilterHue != 0f || mLastFilterSat != 1.0f) {
             mTiltPaint.setColorFilter(null);
             mLastFilterHue = 0f;
             mLastFilterSat = 1.0f;
         }
 
-        int w = canvas.getWidth();
-        int h = canvas.getHeight();
+        if (!hasScale && !hasTilt) {
+            canvas.drawBitmap(bmp, matrix, mTiltPaint);
+        } else {
+            int w = canvas.getWidth();
+            int h = canvas.getHeight();
 
-        canvas.save();
-        if (hasScale) {
-            canvas.scale(scale, scale, w / 2.0f, h / 2.0f);
+            canvas.save();
+            if (hasScale) {
+                canvas.scale(scale, scale, w / 2.0f, h / 2.0f);
+            }
+            if (hasTilt) {
+                float maxShift = Math.min(Math.min(w, h) * 0.05f, Math.abs(w - h) / 2.0f);
+                float tx = -(maxShift * tilt) / (scale > 0.1f ? scale : 1.0f);
+                // STRICTLY horizontal X-axis only, 0px vertical movement
+                canvas.translate(tx, 0.0f);
+            }
+            canvas.drawBitmap(bmp, matrix, mTiltPaint);
+            canvas.restore();
         }
-        if (hasTilt) {
-            float maxShift = Math.min(Math.min(w, h) * 0.05f, Math.abs(w - h) / 2.0f);
-            float tx = -(maxShift * tilt) / (scale > 0.1f ? scale : 1.0f);
-            // STRICTLY horizontal X-axis only, 0px vertical movement
-            canvas.translate(tx, 0.0f);
+
+        // Preserve Samsung Dark Mode wallpaper dim overlay (i3/f;->f(I)) identically on both
+        // initial render and gyro tilt / enter zoom-out redraws (eliminates brightness jump!)
+        Integer dim = mDimColor;
+        if (dim != null) {
+            canvas.drawColor(dim.intValue(), PorterDuff.Mode.SRC_OVER);
         }
-        canvas.drawBitmap(bmp, matrix, p);
-        canvas.restore();
     }
 
     private void redrawCachedFrame() {
-        if (!mVisible || !mDisplayOn || !mTiltEnabled) return;
+        if (mDestroyed || !mVisible || !mDisplayOn || !mTiltEnabled) return;
         redrawCachedFrameForce();
     }
 
     private void redrawCachedFrameForce() {
-        if (!mTiltEnabled) return;
+        if (mDestroyed || !mTiltEnabled) return;
         Bitmap bmp;
         Matrix mat;
         synchronized (mCacheLock) {
@@ -540,7 +669,7 @@ public final class BeyondXUnifiedTiltHelper implements SensorEventListener, Chor
         }
 
         synchronized (mEngine.e) {
-            if (!mEngine.g()) return;
+            if (mDestroyed || !mEngine.g()) return;
             SurfaceHolder holder = mEngine.c;
             if (holder == null) return;
             Surface surface = holder.getSurface();
@@ -551,7 +680,7 @@ public final class BeyondXUnifiedTiltHelper implements SensorEventListener, Chor
             } catch (Throwable ignored) {}
             if (canvas == null) return;
             try {
-                drawOnCanvas(canvas, bmp, mat, mTiltPaint);
+                drawOnCanvas(canvas, bmp, mat);
             } catch (Throwable ignored) {
             } finally {
                 try {
@@ -566,6 +695,8 @@ public final class BeyondXUnifiedTiltHelper implements SensorEventListener, Chor
     // =========================================================================
 
     private void startEnterAnimationOnMain() {
+        if (mDestroyed) return;
+        mEpoch++;
         mMainHandler.removeCallbacks(mResumeSensorTask);
         mMainHandler.removeCallbacks(mEnterFallbackTask);
         if (mSensorRegistered) {
@@ -579,6 +710,7 @@ public final class BeyondXUnifiedTiltHelper implements SensorEventListener, Chor
             Choreographer.getInstance().removeFrameCallback(this);
         }
 
+        sPendingNonWallpaperEnter = false;
         mArmedEnterAnim = false;
         mEnterRunning = true;
         mEnterStartMs = SystemClock.uptimeMillis();
@@ -600,12 +732,13 @@ public final class BeyondXUnifiedTiltHelper implements SensorEventListener, Chor
     }
 
     private void scheduleResumeSensor(long delayMs) {
+        if (mDestroyed) return;
         mMainHandler.removeCallbacks(mResumeSensorTask);
         mMainHandler.postDelayed(mResumeSensorTask, delayMs);
     }
 
     private void resumeSensorOnMain() {
-        if (mSensorRegistered || mSensorManager == null || mGyroSensor == null || mEnterRunning) return;
+        if (mDestroyed || mSensorRegistered || mSensorManager == null || mGyroSensor == null || mEnterRunning) return;
         mSensorRegistered = true;
         mLastStdGyroNs = 0L;
         mTotalRotation = 0f;
@@ -614,10 +747,12 @@ public final class BeyondXUnifiedTiltHelper implements SensorEventListener, Chor
     }
 
     private void pauseAndResetOnMain(final boolean preStageEnter) {
+        final int myEpoch = ++mEpoch;
         mMainHandler.removeCallbacks(mResumeSensorTask);
         mMainHandler.post(new Runnable() {
             @Override
             public void run() {
+                if (myEpoch != mEpoch) return;
                 if (mSensorRegistered) {
                     mSensorRegistered = false;
                     if (mSensorManager != null) {
@@ -637,14 +772,11 @@ public final class BeyondXUnifiedTiltHelper implements SensorEventListener, Chor
                 mTiltDelta = 0f;
                 mLastStdGyroNs = 0L;
                 if (preStageEnter) {
+                    // Arm 1.1x state ONLY — do NOT blit the old cached bitmap onto the Surface,
+                    // preventing any flash of the previous multipack wallpaper on next wake!
                     mScale = ENTER_SCALE_START;
                     mHue = ENTER_HUE_START;
                     mSaturation = ENTER_SAT_START;
-                    // Pre-render 1.1x into the hidden Surface front buffer so wake-up frame 0 is
-                    // ALREADY zoomed-in (eliminates any brief 1.0x -> 1.1x zoom-in flash!).
-                    if (!mDisplayOn && mTiltEnabled) {
-                        redrawCachedFrameForce();
-                    }
                 } else {
                     mScale = 1.0f;
                     mHue = 0f;
@@ -656,7 +788,7 @@ public final class BeyondXUnifiedTiltHelper implements SensorEventListener, Chor
 
     @Override
     public void onSensorChanged(SensorEvent event) {
-        if (!mVisible || !mDisplayOn || !mSensorRegistered || !mTiltEnabled || mEnterRunning) return;
+        if (mDestroyed || !mVisible || !mDisplayOn || !mSensorRegistered || !mTiltEnabled || mEnterRunning) return;
 
         float y;
         if (mUsingInterruptGyro) {
@@ -675,7 +807,6 @@ public final class BeyondXUnifiedTiltHelper implements SensorEventListener, Chor
         }
         if (Math.abs(y) <= 0f) return;
 
-        // Exact stock TiltColorController$3 horizontal rotation accumulator
         mTotalRotation += y;
         if (Math.abs(mTotalRotation) > MAX_TOTAL_ROTATION) {
             mTotalRotation = (mTotalRotation >= 0f) ? MAX_TOTAL_ROTATION : -MAX_TOTAL_ROTATION;
@@ -710,38 +841,40 @@ public final class BeyondXUnifiedTiltHelper implements SensorEventListener, Chor
     @Override
     public void doFrame(long frameTimeNanos) {
         mFrameScheduled = false;
-        if (!mVisible || !mDisplayOn || !mTiltEnabled) {
+        if (mDestroyed || !mVisible || !mDisplayOn || !mTiltEnabled) {
             mEnterRunning = false;
             return;
         }
 
-        // 1. Authentic S10 5G 1000ms wake-up zoom-out enter animation
         if (mEnterRunning) {
             long elapsed = SystemClock.uptimeMillis() - mEnterStartMs;
             float rawT = (elapsed <= 0L) ? 0f : Math.min(1.0f, elapsed / (float) ENTER_DURATION_MS);
             float t = BASE_INTERPOLATOR.getInterpolation(rawT);
+            boolean done = (rawT >= 1.0f || t >= 0.985f);
 
-            mScale = ENTER_SCALE_START + (ENTER_SCALE_END - ENTER_SCALE_START) * t;
-            mHue = ENTER_HUE_START + (ENTER_HUE_END - ENTER_HUE_START) * t;
-            mSaturation = ENTER_SAT_START + (ENTER_SAT_END - ENTER_SAT_START) * t;
+            if (done) {
+                mScale = ENTER_SCALE_END;
+                mHue = ENTER_HUE_END;
+                mSaturation = ENTER_SAT_END;
+            } else {
+                mScale = ENTER_SCALE_START + (ENTER_SCALE_END - ENTER_SCALE_START) * t;
+                mHue = ENTER_HUE_START + (ENTER_HUE_END - ENTER_HUE_START) * t;
+                mSaturation = ENTER_SAT_START + (ENTER_SAT_END - ENTER_SAT_START) * t;
+            }
 
             redrawCachedFrame();
 
-            if (rawT < 1.0f) {
+            if (!done) {
                 mFrameScheduled = true;
                 Choreographer.getInstance().postFrameCallback(this);
             } else {
                 mEnterRunning = false;
-                mScale = ENTER_SCALE_END;
-                mHue = ENTER_HUE_END;
-                mSaturation = ENTER_SAT_END;
                 Log.i(TAG, "enterAnimation complete -> resuming horizontal gyro");
                 resumeSensorOnMain();
             }
             return;
         }
 
-        // 2. Authentic S10 5G horizontal gyro tilt easing
         if (mTiltScale != mTiltTarget) {
             float progress = (mTiltDelta == 0f)
                     ? 1.0f

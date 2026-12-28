@@ -8,6 +8,7 @@ import android.view.SurfaceHolder;
 public abstract class d {
     public Context getAppContext() { return null; }
     public int getWhich() { return 0; }
+    public int getSourceWhich() { return 0; }
     public WallpaperManager getWallpaperManager() { return null; }
     public boolean isVisible() { return false; }
     public boolean isPreview() { return false; }

@@ -433,5 +433,87 @@
   - Boot #70 `system.img`(`6.51 GB`) 플래시 및 부팅 성공(`SELinux=Enforcing`, `ReBeyondKRNL-v1.6`, `versionCode=4`, `android.uid.system`).
   - 실기기 스크린샷으로 `ToolbarLayout` 확장 헤더, SESL9 카드/스위치/파란색 요약 텍스트, SESL9 블러 하단 다이얼로그, 하단 `ReBeyond 정보` 항목 및 `AboutReBeyondActivity` 정상 렌더링 및 크래시 0건 검증 완료.
 
+# Attempt 71 (불필요 앱 정리 + 극한 최적화)
+- S10 5G 하드웨어에 없는 기능 APK 14종 제거(UWB/DigitalKey/CarKey, S-Pen, eSIM/Euicc, Samsung FOTA/Beta/Telemetry 등, 약 103MB 디스크, 380MB 이상 RAM). Link to Windows, SmartThings, Bixby 음성 호출, Galaxy AI, Now Brief, 보안 폴더, 카메라, 얼굴 인식, S10 5G 멀티팩은 유지.
+- 문제: 이후 Mali-G76 SHAREABILITY_FAULT에서 ITMON, CLUSTER0_WDTRESET 커널 패닉 발생. 또 커널 패닉, GPU 쪽 코드 고쳐서 재시도.
 
+# Attempt 72 (안정성 수정 + 잠금 해제 후 렉 수정)
+- Mali highspeed_delay, highspeed_clock, dvfs_period=10 같은 공격적 설정 제거하고 순정 governor 4 램프(dvfs_period=16)로 복원.
+- early_boot_shield=1이 SELinux에 걸려 백그라운드가 2코어에 갇히던 문제 제거, cpuset 정리(background 0-3, foreground 0-5, top-app 0-7).
+- 부팅 후 dex2oat 폭풍 제거. KnoxGuard 앱과 관련 권한 XML 제거(usap64 SIGABRT 루프 해결).
 
+# Attempt 73 (KnoxGuard30 비활성화)
+- services.jar의 KnoxGuard30Service를 비활성화해 knox.kg.state=Error 및 "기기 제공 회사에 의해 기기가 잠겼습니다" 문구, AVC 거부, wakelock 제거.
+- use_compaction=false 고정(부팅 후 CPU 106% 점유하던 CachedAppOptimizer zRAM 스래싱 제거).
+
+# Attempt 74 (저지연 파이프라인 시도 + 데드 APK 43종 정리)
+- SurfaceFlinger 더블 버퍼, HWUI Vulkan, RenderEngine GLES, zRAM lz4 전환, 프라이버시 디스플레이 제거, 데드 APK 43종 제거(약 189MB, RAM 550MB 이상).
+- 문제: HWUI Vulkan에서 SystemUI Vulkan fence 4950ms 타임아웃 발생. 다음에서 Vulkan 되돌림.
+
+# Attempt 75 (안정성 + VRR 수정)
+- HWUI를 SkiaGL로 되돌리고 최고성능 GPU를 858MHz에서 806MHz로 제한(SHAREABILITY_FAULT, TRANSLATION_FAULT 패닉 제거).
+- S26U 120Hz PassiveMode 끄기(persist.sys.sf.hs_mode=0), max_frame_buffer_acquired_buffers=3 복원.
+- SecSettings의 프라이버시 디스플레이 숨김(설정 진입 시 튕김은 이후 수정).
+
+# Attempt 76 (터치 지연 3~4프레임 목표 + *#0*# 복구)
+- 순정 One UI 4.1 및 ExtremeROM과 같은 SurfaceFlinger 설정(disable_backpressure=1, latch_unsignaled=1, 1ms 위상 오프셋)으로 터치 반응 4프레임까지 단축(실측 0프레임 터치 후 4프레임 반응).
+- *#0*# HwModuleTest 실행 복구. 이후 비교 기준이 되는 기준 부팅.
+
+# Attempt 77 (최근 앱/홈 전환, AOD 끊김 개선 시도)
+- SpriteWallpaper, SecLauncher, SystemUI가 AOD와 전환 중 restricted cpuset(0-2 little 코어)에 갇히는 문제를 확인하고 restricted/cpus 0-7로 확장.
+- 문제: 큰 코어까지 열리면서 발열, 전력 회귀 발생. 롤백 필요.
+
+# Attempt 78 (77 롤백 + 멀티팩 전체 해상도 틸트 + RAM 캐시 상한)
+- HyPer 설정 파일을 Attempt 70 순정으로 복원(SurfaceFlinger가 2초마다 SF_GPU_MINLOCK 갱신하여 GPU 572MHz, MIF 1.35GHz 상시 고정되던 문제 제거).
+- restricted/cpus, foreground prefer_perf 변경 되돌림. 멀티팩 틸트를 전체 해상도로 수정. 8GB RAM 캐시 프로세스 상한 설정.
+- zRAM은 lz4 유지.
+
+# Attempt 79 (일반 AOD, 전체화면 AOD 전환 부드럽게)
+- SpriteWallpaper: 무손실 뷰포트 크롭(다운스케일 없음), GPU 상주 HARDWARE 비트맵으로 60~103ms 스왑 지연 제거, 일반 AOD 스왑을 600ms 뒤로 미룸.
+- AODService: ClockAreaChangedCallback 중복 호출 방지.
+- 당시 전체화면 AOD 복귀 시 TransitionEngine을 우회했는데, 이후 Attempt 82에서 되돌림.
+
+# Attempt 80 (AOD 마무리 보정)
+- drawWithTilt가 원본 2560x2560 비트맵을 매번 올리던 버그 수정(스왑마다 49.5ms 텍스처 업로드 제거).
+- 줌 아웃 애니메이션 꼬리 구간을 0.985에서 정리해 ClockBlurManager와 겹치던 430ms 제거.
+
+# Attempt 81 (AOD 전환 중 Binder 동기 호출 제거)
+- AODManagerService.writeAODCommand가 SystemUI 메인 스레드를 57~65ms 막던 문제 확인. writeAODCommandInternal을 mAODLogHandler에서 비동기 실행하도록 수정.
+
+# Attempt 82 (전체화면 AOD 전환 효과 복구 + 스케줄링)
+- TransitionEngine을 다시 살려 전체화면 AOD에서 잠금화면으로 갈 때 순정 크로스페이드 복구(79의 우회로 효과가 사라졌던 문제 수정).
+- services.jar: SystemUI와 배경화면 프로세스가 schedtune foreground에서 대기하거나 restricted cpuset으로 밀리는 문제를 OomAdjuster 콜백에서 보정.
+
+# Attempt 83~86 (잠금화면, AOD 전환 미세 조정)
+- 잠금화면 줌 아웃, 이전 배경 잔상, 전환 시 끊김에 대한 반복 보정과 실기 확인. 상세 기록은 보강 예정.
+
+# Attempt 87 (AOD 번인 방지 + 얼굴 추가 등록 수정)
+- AODService BrightnessManager.k(isBrightEnoughToMove)가 밝기 95 이하에서 위치 이동을 건너뛰어 시계, 알림, 배터리가 밤새 고정되던 문제 수정. 이제 모든 밝기에서 번인 방지 이동 수행.
+- services.jar: 얼굴 인식 설정의 "인식률 향상을 위해 내 얼굴 추가로 등록" 작동하지 않던 문제 수정(maxEnrollmentsPerUser를 2 이상으로 보정, "Reached enrollment limit" 제거).
+
+# Attempt 88 (자동 AOD 복구)
+- AOD 설정이 자동일 때 항상 켜져 있던 문제 수정. OVER_TURN_DURATION이 0을 넘기던 버그 수정, dispatchAutoOnOff 추가.
+- S26U와 같은 동작 구현: 화면 아래로 뒤집으면 3초 확인 후 AOD 꺼짐, 주머니나 가려짐 감지 시 AOD 꺼짐, 주변 밝기 반영. 실기에서 밝기 감소와 꺼짐 확인.
+
+# Attempt 89~90 (자동 AOD 밝기, 센서 반영 보정)
+- 밝기 갱신 지연, 센서 이벤트 처리 보정 후 실기 확인. 상세 기록은 보강 예정.
+
+# Attempt 91 (메모리/스왑 개편 + 커널 v1.7 + 개인 데이터 관리)
+- ReBeyondKRNL v1.7: TMU PID(BIG 68/85도, 1950mW, MID 1150mW), HIU sw-pbl 0x70, OCP release 65로 SW/HW TRIP, ACPM 락업 제거.
+- zRAM 6GB zstd(page-cluster=0, 압축률 4~5배), swappiness 80/100, watermark_scale_factor 200, 삼성 SLMK 8GB 튜닝, 프로파일 3 CL2 2808MHz 제한.
+- SamsungSmartSuggestions 패치로 개인 데이터 관리 버튼 노출.
+- 문제: SamsungSmartSuggestions:search 프로세스 Lucene99 크래시(META-INF/services 제거 탓).
+
+# Attempt 92 (Lucene99 크래시 수정)
+- 서명 파일만 제거하고 META-INF/services 49개 SPI 파일 보존. 크래시 0건, 개인 데이터 관리에서 데이터 입력 가능 확인.
+
+# Attempt 93 (구글 포토 프리징 수정)
+- libgui.so Surface::disconnect(offset 0x0f488c)의 mGenerationNumber 초기화 명령을 nop으로 패치. Exynos OMX 디코더에서 generation mismatch로 영상 타일마다 2초씩 멈추던 문제 해결.
+
+# Attempt 94 (ReBeyondKRNL-v1.8 G3D 패닉 수정 + libgui 구글 포토 프리징 수정 + ReBeyond 설정 v4.1)
+- 01:02:45 커널 패닉 분석: `EXYNOS-PD: pd-embedded_g3d occur error at power off`, 178ms 뒤 `kbase_pm_clock_on`이 `0x18500028`에 쓰기 시도하여 ITMON G3D 타임아웃 패닉. 발열, ZRAM, Freecess는 원인 아님.
+- 원인: OC 패치의 `cal_dfs_set_rate`가 모든 G3D 클럭 변경에서 `vclk_set_rate`(PLL 직접 변경)를 먼저 실행하고 전압(ACPM)을 나중에 올림. 유휴 전원 차단과 경합.
+- 수정(`patch_rebeyond_kernel.py`): 702MHz 이하는 순정 ACPM 경로만 사용, 754/806MHz는 ACPM으로 전압 먼저 올리고 `cal_pd_status` 확인 후 PLL 변경. `fvmap.c`에서 ACPM SRAM 702MHz 레일에 +37.5mV(상한 837.5mV). GPU 테이블 858MHz 제거, 156~806MHz 13단계. `gpu_default_voltage=800000`, `gpu_runtime_pm_delay_time=100`.
+- 구글 포토 2초 프리징: `libgui.so` `Surface::disconnect`의 `mGenerationNumber=0` 초기화 명령을 nop으로 패치(offset `0x0f488c`). generation mismatch 0건, 2000ms 프레임 0건.
+- ReBeyond 설정 v4.1: 고성능/최고성능 표기를 CPU 2.81GHz / GPU 806MHz로 정정, 커널 v1.8, Port #94.
+- 실측: 부팅 성공(Enforcing, ZRAM 6GB, 크래시 0). 고부하 게임 장시간 검증은 진행 예정.

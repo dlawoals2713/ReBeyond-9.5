@@ -8,4 +8,5 @@ public class f extends d {
     public SurfaceHolder c;
     public final Object e = new Object();
     public final boolean g() { return false; }
+    public final Integer f(int which) { return null; }
 }
