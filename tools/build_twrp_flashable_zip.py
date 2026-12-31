@@ -16,13 +16,15 @@ import zipfile
 from pathlib import Path
 
 REL = Path("/mnt/d/Work/release")
-OUT_ZIP = REL / "ReBeyond.X-9.5_OneUI9.5_Beta3_ZZLC_Boot94.zip"
+OUT_ZIP = REL / "ReBeyond.X-9.5_OneUI9.5_Beta3_ZZLC_Boot103.zip"
 README = REL / "README_INSTALL.txt"
 
 BOOT_IMG = REL / "boot_rebeyond_v1.img"
 DTB_IMG = REL / "dtb_rebeyond_v1.img"
 VENDOR_IMG = REL / "vendor.img"
 PRODUCT_IMG = REL / "product.img"
+OPTICS_IMG = REL / "optics.img"
+PRISM_IMG = REL / "prism.img"
 SYSTEM_IMG = REL / "system.img"
 
 CHUNK_SIZE = 1800 * 1024 * 1024  # 1800 MiB (< 2 GiB per entry for 32-bit off_t safety)
@@ -69,7 +71,7 @@ ui_print "=========================================="
 ui_print "  ReBeyond ROM (ReBeyond.X-9.5)"
 ui_print "  Galaxy S10 5G (beyondx)"
 ui_print "  One UI 9.5 Beta 3 (S948BXXU7ZZLC)"
-ui_print "  ReBeyondKRNL v1.8 | Port #94 Final"
+ui_print "  ReBeyondKRNL v1.9 (KernelSU-Next) | Port #103"
 ui_print "=========================================="
 ui_print " "
 set_progress 0.05
@@ -99,6 +101,8 @@ BLK_BOOT="$(find_blk boot)" || abort "Cannot find boot partition!"
 BLK_DTB="$(find_blk dtb)" || abort "Cannot find dtb partition!"
 BLK_VENDOR="$(find_blk vendor)" || abort "Cannot find vendor partition!"
 BLK_PRODUCT="$(find_blk product)" || abort "Cannot find product partition!"
+BLK_OPTICS="$(find_blk optics)" || abort "Cannot find optics partition!"
+BLK_PRISM="$(find_blk prism)" || abort "Cannot find prism partition!"
 BLK_SYSTEM="$(find_blk system)" || abort "Cannot find system partition!"
 
 # 3. Verify partition sizes (Repartitioner check!)
@@ -118,6 +122,8 @@ check_size "boot"    "$BLK_BOOT"    "{sizes['boot']}"
 check_size "dtb"     "$BLK_DTB"     "{sizes['dtb']}"
 check_size "vendor"  "$BLK_VENDOR"  "{sizes['vendor']}"
 check_size "product" "$BLK_PRODUCT" "{sizes['product']}"
+check_size "optics"  "$BLK_OPTICS"  "{sizes['optics']}"
+check_size "prism"   "$BLK_PRISM"   "{sizes['prism']}"
 check_size "system"  "$BLK_SYSTEM"  "{sizes['system']}"
 set_progress 0.10
 
@@ -127,32 +133,45 @@ umount /system_root 2>/dev/null || true
 umount /system      2>/dev/null || true
 umount /vendor      2>/dev/null || true
 umount /product     2>/dev/null || true
+umount /optics      2>/dev/null || true
+umount /prism       2>/dev/null || true
 
-# 5. Flash boot.img & dtb.img (ReBeyondKRNL v1.8 OpenELA 4.14.356 Clang 20 ThinLTO; dtbo untouched!)
-ui_print "[1/5] Flashing boot.img (ReBeyondKRNL v1.8)..."
+# 5. Flash boot.img & dtb.img (ReBeyondKRNL v1.9 OpenELA 4.14.356 KernelSU-Next; dtbo untouched!)
+ui_print "[1/7] Flashing boot.img (ReBeyondKRNL v1.9 + KernelSU-Next)..."
 unzip -p "$ZIPFILE" "images/boot.img" | dd of="$BLK_BOOT" bs=4194304 || abort "Failed to flash boot.img!"
 sync
-set_progress 0.18
+set_progress 0.16
 
-ui_print "[2/5] Flashing dtb.img (Exynos 9820 4-Tier CPU/GPU OC DTB)..."
+ui_print "[2/7] Flashing dtb.img (Exynos 9820 4-Tier CPU/GPU OC DTB)..."
 unzip -p "$ZIPFILE" "images/dtb.img" | dd of="$BLK_DTB" bs=65536 || abort "Failed to flash dtb.img!"
 sync
-set_progress 0.22
+set_progress 0.20
 
-# 6. Flash vendor.img (4-Tier OC Profiles + SchedTune + zstd zram + 60Hz VSYNC)
-ui_print "[3/5] Flashing vendor.img (Exynos 9820 4-Tier Profiles + Smoothness)..."
+# 6. Flash vendor.img (4-Tier OC Profiles + SchedTune + 5GB LZ4 zram + 60Hz VSYNC)
+ui_print "[3/7] Flashing vendor.img (Exynos 9820 4-Tier Profiles + 5GB LZ4 ZRAM)..."
 unzip -p "$ZIPFILE" "images/vendor.img" | dd of="$BLK_VENDOR" bs=4194304 || abort "Failed to flash vendor.img!"
 sync
-set_progress 0.40
+set_progress 0.34
 
 # 7. Flash product.img (One UI 9.5 Beta 3)
-ui_print "[4/5] Flashing product.img (One UI 9.5 Beta 3)..."
+ui_print "[4/7] Flashing product.img (One UI 9.5 Beta 3)..."
 unzip -p "$ZIPFILE" "images/product.img" | dd of="$BLK_PRODUCT" bs=4194304 || abort "Failed to flash product.img!"
 sync
-set_progress 0.55
+set_progress 0.48
 
-# 8. Stream-flash chunked system.img (zero /tmp RAM overflow!)
-ui_print "[5/5] Flashing system.img (One UI 9.5 Beta 3 — ~30-60s)..."
+# 8. Flash unified all-region optics.img & prism.img (162 Worldwide S26 Ultra CSCs)
+ui_print "[5/7] Flashing optics.img (Unified All-Region 162-CSC S948_ALL_ReBeyond)..."
+unzip -p "$ZIPFILE" "images/optics.img" | dd of="$BLK_OPTICS" bs=1048576 || abort "Failed to flash optics.img!"
+sync
+set_progress 0.52
+
+ui_print "[6/7] Flashing prism.img (162 Worldwide CSCs, Zero-Wipe Switch Ready)..."
+unzip -p "$ZIPFILE" "images/prism.img" | dd of="$BLK_PRISM" bs=4194304 || abort "Failed to flash prism.img!"
+sync
+set_progress 0.58
+
+# 9. Stream-flash chunked system.img (zero /tmp RAM overflow!)
+ui_print "[7/7] Flashing system.img (One UI 9.5 Beta 3 — ~30-60s)..."
 (
 {chunk_cmds}
 ) | dd of="$BLK_SYSTEM" bs=4194304 || abort "Failed to flash system.img!"
@@ -182,7 +201,7 @@ exit 0
 
 def main():
     t0 = time.time()
-    for p in (BOOT_IMG, DTB_IMG, VENDOR_IMG, PRODUCT_IMG, SYSTEM_IMG):
+    for p in (BOOT_IMG, DTB_IMG, VENDOR_IMG, PRODUCT_IMG, OPTICS_IMG, PRISM_IMG, SYSTEM_IMG):
         assert p.is_file(), f"Missing image: {p}"
 
     sizes = {
@@ -190,6 +209,8 @@ def main():
         "dtb": DTB_IMG.stat().st_size,
         "vendor": VENDOR_IMG.stat().st_size,
         "product": PRODUCT_IMG.stat().st_size,
+        "optics": OPTICS_IMG.stat().st_size,
+        "prism": PRISM_IMG.stat().st_size,
         "system": SYSTEM_IMG.stat().st_size,
     }
     n_chunks = (sizes["system"] + CHUNK_SIZE - 1) // CHUNK_SIZE
@@ -223,6 +244,8 @@ def main():
             ("images/dtb.img", DTB_IMG),
             ("images/vendor.img", VENDOR_IMG),
             ("images/product.img", PRODUCT_IMG),
+            ("images/optics.img", OPTICS_IMG),
+            ("images/prism.img", PRISM_IMG),
         ]:
             print(f"  [+] Adding {arc} ({src.stat().st_size / (1024**2):.1f} MB)...", flush=True)
             zf.write(src, arc)
@@ -257,15 +280,17 @@ def main():
     # Write README_INSTALL.txt
     readme_txt = f"""====================================================================
   ReBeyond ROM (ReBeyond.X-9.5) — Galaxy S10 5G (SM-G977N / beyondx)
-  One UI 9.5 Beta 3 (S948BXXU7ZZLC / Android 17) — Port #94 Final
+  One UI 9.5 Beta 3 (S948BXXU7ZZLC / Android 17) — Port #103
 ====================================================================
 
-[Included Partitions]
-- boot.img    : ReBeyondKRNL v1.8 (OpenELA 4.14.356, Clang 20 ThinLTO, SELinux Enforcing, EROFS pcpu, HZ=300)
+[Included Partitions (7 Partitions)]
+- boot.img    : ReBeyondKRNL v1.9 (OpenELA 4.14.356, Clang 20 ThinLTO, KernelSU-Next legacy v3.4.0, SELinux Enforcing, EROFS pcpu, HZ=300)
 - dtb.img     : Exynos 9820 4-Tier CPU/GPU OC DTB (up to 2.81 GHz CPU / 806 MHz Mali-G76 MP12; stock dtbo preserved)
-- vendor.img  : 4-Tier OC Profiles + SchedTune bridge + zstd zram + zero-stall 60Hz VSYNC
-- product.img : One UI 9.5 Beta 3 (S948BXXU7ZZLC)
-- system.img  : One UI 9.5 Beta 3 (S10 5G pill cutout + AOD battery alignment, 4-step LPM AOD auto-brightness, native S10 5G multipack + tilt + zoom-out, Mali blur cap, Chrome fix, Knox bypass, One UI Design / SESL9 ReBeyond Settings EN/KO + About)
+- vendor.img  : 4-Tier OC Profiles + MM_LOCK GPU floor (325/377 MHz) + SchedTune + 5GB LZ4 ZRAM + tuned schedutil + 60Hz VSYNC (EROFS lz4hc)
+- product.img : One UI 9.5 Beta 3 (S948BXXU7ZZLC, EROFS lz4hc)
+- optics.img  : Unified All-Region S26 Ultra Multi-CSC (162 Worldwide CSCs, S948_ALL_ReBeyond)
+- prism.img   : Unified All-Region Multi-CSC carrier assets (35 boot/shutdown QMGs, audio, wallpapers, zero carrier adware)
+- system.img  : One UI 9.5 Beta 3 (KernelSU-Next v3.4.2 preinstalled, ReBeyond Settings v4.7 + Preconfig 162-CSC Changer + 3-Tab App Booster, S10 5G pill cutout + AOD auto-brightness + burn-in shift, native multipack + tilt + zoom-out, Mali blur cap, Chrome fix, Knox bypass, dead SM8850 NPU models stripped, EROFS lz4hc)
 
 [Prerequisites — First-Time Clean Install]
 * Stock S10 5G system partition is too small; repartitioning is REQUIRED!
@@ -275,11 +300,13 @@ def main():
      * system  >= {sizes['system']:,} bytes ({sizes['system']/(1024**3):.2f} GB)
      * product >= {sizes['product']:,} bytes ({sizes['product']/(1024**3):.2f} GB)
      * vendor  >= {sizes['vendor']:,} bytes ({sizes['vendor']/(1024**3):.2f} GB)
+     * optics  >= {sizes['optics']:,} bytes ({sizes['optics']/(1024**2):.1f} MB)
+     * prism   >= {sizes['prism']:,} bytes ({sizes['prism']/(1024**2):.1f} MB)
    (The installer automatically checks sizes and safely aborts if not repartitioned.)
 
 [Installation]
 1. TWRP -> Install -> {OUT_ZIP.name}
-   (system.img is streamed in 4 chunks so /tmp will never overflow.)
+   (system.img is streamed in {n_chunks} chunks so /tmp will never overflow.)
 2. Clean install (coming from stock / another ROM): Wipe -> Format Data -> type yes.
    Dirty flash (upgrading from One UI 9.5 Beta 2/3): Reboot directly (no Format Data needed).
    (package_cache / resource-cache / dalvik-cache are cleaned automatically.)

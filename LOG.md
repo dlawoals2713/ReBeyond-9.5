@@ -517,3 +517,93 @@
 - 구글 포토 2초 프리징: `libgui.so` `Surface::disconnect`의 `mGenerationNumber=0` 초기화 명령을 nop으로 패치(offset `0x0f488c`). generation mismatch 0건, 2000ms 프레임 0건.
 - ReBeyond 설정 v4.1: 고성능/최고성능 표기를 CPU 2.81GHz / GPU 806MHz로 정정, 커널 v1.8, Port #94.
 - 실측: 부팅 성공(Enforcing, ZRAM 6GB, 크래시 0). 고부하 게임 장시간 검증은 진행 예정.
+
+# Attempt 95 (해상도 전환 배경화면 크롭/확대 수정 및 카메라 사진 촬영 크래시 수정)
+- 해상도 전환(`QHD+` <-> `FHD+` <-> `HD+`) 시 홈/잠금화면 배경화면이 직전 해상도 비율로 크롭되거나 확대되던 문제 분석 및 수정.
+- 카메라 사진 촬영 직후 크래시 원인(`floating_feature.xml` S26U 전용 `hifills.mpi.v1` 멀티프레임 파이프라인 불일치) 제거로 사진/동영상 촬영 정상 복구.
+- 실측: `HD+` / `FHD+` / `QHD+` 연속 전환 시 배경화면 비율 정상 유지, 카메라 촬영 크래시 0건 확인.
+
+# Attempt 96 (메모리/ZRAM 스래싱 해소 및 부드러움 복구)
+- 원인 분석: Attempt 91에서 적용한 `zstd` 6GB ZRAM + `watermark_scale_factor=200` + `swappiness=100` 조합이 `kswapd` 과다 스캔(32.7GB)과 직접 회수 스톨(`allocstall` 1,424건)을 유발했고, `device_config`만으로는 삼성 One UI 9.5의 `CUR_MAX_CACHED_PROCESSES`(542)가 줄어들지 않고 있었음.
+- 수정(`apply_boot96_smooth_lz4_mem.py`): `vendor.img` ZRAM을 고속 `lz4` 5GB(`page-cluster=0`)로 전환, `watermark_scale_factor=30`, `swappiness=60/50`으로 완화, `settings put global activity_manager_constants`로 8GB RAM 실효 상한(`24` 기본 / `36` 앱 리프레시 방지) 적용.
+- 실측: 런처 쟁크 `14.25% -> 8.71%` (`95th 150ms -> 42ms`, `99th 1400ms -> 113ms`), SystemUI `99th 650ms -> 200ms`, `allocstall` 스트레스 중 `+6`건, 크래시 0건.
+
+# Attempt 97 (ReBeyondKRNL-v1.9 — KernelSU-Next 통합 및 Linux 4.14 안정성 패치 4종)
+- `ReBeyondKRNL v1.9` 커널 빌드(`patch_rebeyond_kernel.py`, `build_rebeyond_kernel.py`):
+  - `KernelSU-Next` `legacy` 브랜치(`v3.4.0-legacy`, `CONFIG_KSU=y`, `CONFIG_KSU_MANUAL_HOOK=y`) 통합 및 Linux 4.14 수동 훅/호환 심 적용.
+  - 안정성 패치 4종 추가: `close_range(2)` 시스템콜 백포트, `cgroup_sk_clone()` 내 `cgroup_bpf_put()` 레퍼런스 밸런스 수정, `dwc3/f_fs` USB 재연결 복구, 무선충전 칩 미전원 상태 I2C 읽기 방지.
+- 실측: `4.14.356-openela-rc1-ReBeyondKRNL-v1.9+` 60초 정상 부팅(`SELinux=Enforcing`, `CONFIG_KSU=y`, `CONFIG_KSU_MANUAL_HOOK=y`, `pstore` 비어 있음, 크래시 0건).
+
+# Attempt 98 (S26 Ultra 통합 CSC 최초 도입 및 ReBeyond 설정 v4.2 Preconfig UI 추가)
+- `SM-S948B`(OXM) + `SM-S948N`(OKR) 기반 통합 `optics.img` + `prism.img`(111종 CSC, `ro.omc.changetype=DATA_RESET_ON,FALSE`) 구성 및 `build_twrp_flashable_zip.py` 7파티션(`boot/dtb/vendor/product/optics/prism/system`) 통합.
+- `BeyondXRomSettings` v4.2에 One UI 네이티브 Preconfig 스타일 `CscChangerActivity`와 root `init` 무초기화 CSC 전환 훅(`persist.sys.rebeyond.csc_apply=1`) 추가.
+- 실측: 설정 UI에서 `KOO` 전환 후 자동 재부팅 72초, `ro.csc.sales_code=KOO (KR)` 적용 및 사용자 앱 63/63 100% 보존(초기화 없음) 확인.
+
+# Attempt 99 (전 세계 S26 Ultra 162개 CSC 올인원 병합 및 ReBeyond 설정 v4.3 추가 변경 옵션 팝업)
+- 전 세계 갤럭시 S26 Ultra 12개 지역 CSC 패키지(`SM-S948B` OXM, `SM-S948N` OKR, `SM-S948U1` OYM, `SM-S948U` OYN, `SM-S948W` OYV, `SM-S9480` OZS/CHC, 일본 5사 `S948Q`/`SC-53G`/`SCG37`/`S948Z`/`S948C`) + 중남미 폴백을 단일 `optics.img`(16.0 MiB) + `prism.img`(487.0 MiB)으로 병합(`build_all_s948_csc_images.py`).
+- 총 162개 고유 CSC(`ro.omc.build.version=S948_ALL_ReBeyond`), 통신사 부팅/종료 애니메이션 QMG 35종, 부팅/종료 사운드, 벨소리, CSC 기본 배경화면 보존(통신사 광고 블로트 APK 33종 제외). `exclude/` 경로로 표기된 일본 통신사(`DCM/KDI/SBM/RKT`) 및 `XAA` 경로 충돌 해결.
+- `BeyondXRomSettings` v4.3(`CscChangerActivity`) 및 `apply_boot99_all_csc.py`: 5개 권역 카드(한국/일본/북미/중화권/글로벌), `/prism/media/carriers` 실시간 자산 배지 표시, 적용 시 5종 추가 변경 체크박스 팝업(부팅/종료 애니메이션 `/omr/res/media` 제어, 부팅/종료 사운드 무음 Ogg 제어, CSC 기본 배경화면, 통신사 프로비저닝 앱 SDM/CID, 네트워크/IMS 경로 재적용) 구현.
+- 실측: `SKC -> KOO` 전환 및 부팅 애니메이션 해제 시 TWRP에서 `/omr/res/media`에 순정 QMG 자동 배치 검증, 162개 CSC 실기기 경로 확인, 사용자 앱 63/63 보존, 크래시 0건.
+
+# Attempt 100 (실기기 UI 프레임 프로파일링 기반 체감 부드러움 집중 최적화)
+- Boot #99 실기기 제스처 프로파일링에서 4가지 병목 확인:
+  1. `beyondx_smooth_b53.rc`에 Mali-G76 `dvfs_period=32`가 남아 2프레임(32ms)마다 GPU 부하를 측정해 블러 구간에서 `325 MHz`에 머무름.
+  2. `com.sec.android.app.launcher`(One UI 홈)가 비활성 시 `cpuset/restricted`(리틀 3코어 `0-2`)로 강등되어 홈/최근 앱 복귀 시 UI 스레드 지연 발생.
+  3. `cpuset/foreground`에서 `cpu3`이 빠져 있었고(`0-2,4-7`), 기본 창 블러 반경 상한 `100`이 QHD+ 다중 블러 시 Mali GPU 부하를 가중시킴.
+  4. `Chrome`, `SBrowser`, `SmartSuggestions`, `Gallery` 등 일부 주요 앱이 `verify`(미컴파일) 상태였음.
+- 수정(`patch_b100_smooth.py`, `apply_boot100_smooth.py`, `BeyondXRomSettings` v4.4 Port #100):
+  - `vendor.img`: Mali `dvfs_period 32 -> 16`(순정 S10 5G 1프레임 주기) 복원 및 실측 A/B 비교를 통해 Exynos HWC2에서 가장 낮은 누락 프레임과 4프레임 터치 응답을 보인 `1ms/1ms` + `latch_unsignaled=1` 파이프라인 확정.
+  - `system.img`: `services.jar` `OomAdjusterCallback`에 `com.sec.android.app.launcher`와 `com.samsung.android.honeyboard` 보호 추가(`restricted`/`background` 강등 방지 -> `foreground 0-7`), `un1ca_beyondx_perf.rc` `foreground cpus=0-7` 복원, `framework.jar` `SemBlurInfo$Builder` 기본 블러 반경 상한 `100 -> 72`(경량화 `48 -> 40`) 조정.
+- 실측 비교(동일 15초 홈/앱서랍/퀵패널/설정/최근앱 제스처 벤치마크):
+  - SurfaceFlinger 누적 누락 프레임: `843 / 3658 (23.0%) -> 19 / 3080 (0.62%)`, 제스처 구간 HWC 누락 `+25 -> +5 (0.9%)`, GPU 누락 `+23 -> +4 (4.2%)`.
+  - `SystemUI`: 쟁크 `20.18% -> 12.65%`, `90th 77ms -> 46ms`, `95th 97ms -> 61ms`.
+  - `One UI 홈`: 쟁크 `9.66% -> 9.23%`, `90th 32ms -> 26ms`, `95th 77ms -> 53ms`, `99th 200ms -> 129ms`, `99th GPU 20ms -> 16ms`, 앱 전환 후에도 `fg` 유지 확인.
+  - `설정`: `99th GPU 4950ms -> 9ms` (스톨 해소), 크래시 0건.
+
+# Attempt 101 (ReBeyond App Booster — Galaxy App Booster 스타일 실시간 앱 최적화 화면 추가 및 전 앱 speed 사전 컴파일)
+- 배경: Boot #100에서 `framework.jar`/`services.jar` 부트클래스패스 갱신 후 전체 471개 앱 중 438개가 `verify`(미컴파일) 상태로 초기화됨을 확인했고, 프로필이 없는 앱에는 `-m speed-profile`이 `verify`를 유지하므로 실제 ARM64 네이티브 컴파일을 위해 `-m speed`가 필요함을 검증함.
+- 수정(`BeyondXRomSettings` v4.5 Port #101, `AppBoosterActivity.java`, `apply_boot101_app_booster.py`):
+  - ReBeyond 설정에 One UI 네이티브 `ReBeyond App Booster` 화면 신설: 전체 최적화 비율(%) 및 완료/미최적화 개수 카드, `미최적화` / `최적화 완료` 탭 전환, 실시간 검색, 실제 앱 아이콘/이름/`verify`·`speed` 배지 표시, 개별 앱 원탭 최적화.
+  - `un1ca_beyondx_perf.rc` 및 `un1ca_beyondx_perf.sh`: `sys.rebeyond.aot.cmd=scan|run` 훅과 `Settings.Global`(`rebeyond_aot_list`, `rebeyond_aot_state`) 기반 실시간 진행 상태 브리지를 구현해 `SELinux=Enforcing` 환경에서 현재 컴파일 중인 앱 아이콘·이름·진행 바·경과 시간 및 중지 기능을 실시간 표시함.
+- 실측: `R3CM509QPEB`에서 `ReBeyond App Booster` UI 스캔 및 실시간 진행 화면(`미최적화` 카운트 감소 및 `최적화 완료` 카운트 증가) 정상 동작 확인, 코어 UI·시스템·사용자 앱 전체 ART `speed` 컴파일 완료(크래시 0건).
+
+# Attempt 102 (ReBeyond App Booster v4.6 3탭·실시간 이동·타이머 유지 및 남은 버벅임 3종 해소)
+- 배경: Boot #101 실사용 중 (1) ART 구조상 컴파일이 불가능한 7개 앱(`FLAG_DEBUGGABLE` 1종, `FLAG_VM_SAFE_MODE` 4종, `android:useEmbeddedDex="true"` 2종)이 미최적화 탭에 남아있던 문제, (2) 개별 완료 시 즉시 탭 이동 및 화면 이탈 후 재진입 시 경과 시간 유지 요구, (3) 실기기 프로파일링에서 확인된 잔여 버벅임 3종(`CUR_MAX_CACHED_PROCESSES` 부팅 후 542 복귀, `HyPer` 터치 해제 시 GPU 하한 260MHz 복귀, `sys.dexopt.ctrl=false` 트리거의 `dex2oat-cpu-set` 초기화)을 함께 해결.
+- 수정(`BeyondXRomSettings` v4.6 Port #102, `apply_boot102_booster_smooth.py`):
+  - `AppBoosterActivity`: `미최적화` / `완료` / `최적화 불가` 3탭 구조 도입. `최적화 불가` 탭 우측 배지에 정확한 사유(`debuggable` / `vmSafeMode` / `useEmbeddedDex`) 표시 및 탭 시 안내 팝업 제공. 일괄 최적화 시 불가 앱 자동 제외로 `미최적화 (0)` 도달.
+  - `un1ca_beyondx_perf.sh`: 각 앱 컴파일 직후 `rebeyond_aot_last_done` 신호로 미최적화 -> 완료 탭 즉시 이동, `rebeyond_aot_start_sec` 저장으로 화면 이탈/재진입 시 경과 시간 유지.
+  - `un1ca_beyondx_perf.sh`: 부팅 8초 지연 후 `device_config set_sync_disabled_for_tests persistent` 및 `device_config put activity_manager max_cached_processes 24`(앱 리프레시 방지 시 `36`) 영구 적용.
+  - `un1ca_beyondx_perf.rc`: `on property:sys.dexopt.ctrl=false` 오버라이드로 `dalvik.vm.dex2oat-cpu-set="0,1,2,3"` 및 `threads=4` 영구 고정.
+  - `vendor.img` (`beyondx_smooth_b53.rc`): 삼성 `HyPer`가 터치 후 덮어쓰는 `gpu_min_clock`(슬롯 1) 대신 독립 커널 슬롯 `/sys/kernel/gpu/gpu_mm_min_clock`(`MM_LOCK`, 슬롯 5)을 사용해 고성능 `325 MHz` / 최고성능 `377 MHz` 활성 하한 유지(절전·균형 `0` 해제, 유휴 시 Mali Runtime PM `0 MHz` 차단 유지).
+- 실측(`R3CM509QPEB`, `SELinux=Enforcing`, 크래시 0건):
+  - App Booster v4.6: `100%` (`미최적화 (0)` / `완료 (388)` / `최적화 불가 (7)`), `debuggable`/`vmSafeMode`/`useEmbeddedDex` 배지 표시, 단일 앱(`com.android.bookmarkprovider`) 최적화 직후 즉시 탭 이동, 화면 이탈 후 재진입 시 경과 시간(`00:02 -> 00:34`) 정상 유지 검증.
+  - 런타임 3종: `CUR_MAX_CACHED_PROCESSES=24`, `dalvik.vm.dex2oat-cpu-set=0,1,2,3` (`threads=4`), 터치 후 `dvfs_min_lock_status=[0:0][1:325000][2:0][3:0][4:0][5:377000]` 유지 및 화면 꺼짐 시 `clock=0` 확인.
+  - 안정화 15초 QHD+ 제스처 벤치마크: SurfaceFlinger 누락 프레임 `+11`건, `Launcher` 99th GPU `15ms`, `SystemUI` 99th GPU `11ms`, `allocstall` 증가 `+0`건.
+
+# Attempt 103 (ROM 다이어트 EROFS lz4hc, KernelSU-Next v3.4.2 내장 및 완전 동작 검증, 배터리·로그 스팸 정리, Boot #103 최종 패키징)
+- 배경: (1) 전체 파티션 용량 다이어트 및 백그라운드 배터리·로그 낭비 요소 점검, (2) 공식 `KernelSU-Next` 매니저 앱을 시스템 기본 앱으로 내장해 플래싱 직후 별도 설치 없이 바로 루트와 모듈 기능을 사용할 수 있도록 구성, (3) D드라이브 임시 폴더 정리 후 Boot #103 7파티션 TWRP ZIP 패키징.
+- ROM 다이어트 및 백그라운드 정리(`apply_boot103_diet_ksu_opt.py`):
+  - `system.img` / `product.img` / `vendor.img`에서 S10 5G(Exynos 9820)에서 동작 불가능한 퀄컴 `SM8850` Hexagon NPU `.dlc` 모델·라이브러리 및 미사용 파일(`hidden/SmartTutor`, `hidden/INTERNAL_SDCARD`, `priv-app/PayNow`, `priv-app/AREmoji_stub`, `vendor/recovery-from-boot.p`, `google_aicore_QC_SM8850.xml`) 약 532MB 제거 (`wallpaper-res.apk` 846MB 및 정상 동작 기능은 모두 보존).
+  - `vendor.img` / `product.img` / `system.img` 3개 파티션을 EROFS `lz4hc,level=9` 압축으로 재빌드(동일한 Linux 4.14 LZ4 압축 해제 경로 유지, 런타임 CPU 부담 없음):
+    - `system.img`: `6.32 GB -> 5.68 GB` (`6,099,607,552 bytes`)
+    - `product.img`: `0.95 GB -> 0.90 GB` (`965,447,680 bytes`)
+    - `vendor.img`: `0.81 GB -> 0.76 GB` (`819,998,720 bytes`)
+  - 1초 주기 `BSOHChargingDataCollector` 로그 스팸 및 Wi-Fi `dhd_rpm_state_t` 커널 경고 출력 억제(`printk 3 4 1 3`), `beyondx_smooth_b53.rc`·`un1ca_beyondx_perf.rc`의 `schedutil/up_rate_limit_us`를 `4000/5000 us`로 조정, 실사용 불가한 `SamsungPay`(`com.samsung.android.spay` / `spayfw`) 정리.
+  - `BeyondXRomSettings` v4.8 (`versionCode=12`, `Port #103`) 빌드 및 플랫폼 서명 적용:
+    - ROM 플래시·재부팅 직후 `Settings.Global`에 남은 이전 캐시(`388개 완료 · 0개 미최적화`)가 잘못 표시되던 타이밍 버그 수정(`AppBoosterActivity` 진입 시 새 `rebeyond_aot_scan_ts` 갱신 완료 전 스캔 중 표시 유지, `RomSettingsFragment` 부팅 이전 스캔 타임스탬프 감지 시 자동 재스캔, `un1ca_beyondx_perf.sh` 부팅 `auto` 모드 자동 `scan_dexopt` 실행).
+    - 전체 미최적화 일괄 컴파일 시 코어 UI 앱(`SystemUI`, `One UI 홈`, `설정`, `키보드`, `AOD`, `카메라`, `갤러리`, `크롬`)을 큐 최우선으로 컴파일하도록 정렬 개선.
+- 공식 `KernelSU-Next v3.4.2` 내장 및 Linux 4.14 + Android 17 커널 연동 수정(`patch_rebeyond_kernel.py`, `ReBeyondKRNL v1.9`):
+  - 공식 `KernelSU_Next_v3.4.2_33355-release.apk`를 `/system/app/KernelSUNext/KernelSUNext.apk`에 내장하고, 추출된 `lib/arm64/*.so`(`libksud.so` 포함)에 `0755` 실행 권한 부여 및 `/system/etc/sysconfig/allowed-system-preload-apps.xml`에 `com.rifsxd.ksunext` 등록.
+  - Linux 4.14 수동 훅 환경에서 매니저 미인식·UAPI 불일치·초기 `ksud` 부트스트랩 실패 원인 7건 수정:
+    1. `fs/exec.c`: `do_execve`와 함께 `do_execveat`에도 `ksu_handle_execveat` 훅 연결.
+    2. `ksud_integration.c`: 수동 훅 모드 `check_argv`에서 `strncpy_from_user` 사용(ARM64 SW PAN `pagefault_disable` `-EFAULT` 해소).
+    3. `boot_event.c`: `on_post_fs_data()`에서 `ksu_cred` 보장 후 즉시 `track_throne(false)` 호출.
+    4. `lsm_hooks.c`: `ksud boot-completed` 이전 `packages.list` 갱신 시에도 매니저 크라우닝 허용.
+    5. `throne_tracker.c`: `ksu_cred` NULL 가드 및 V2 서명 검증 기반 `/system/app/KernelSUNext/KernelSUNext.apk` 폴백 추가.
+    6. `setuid_hook.c` / `uapi/supercall.h`: `handle_setresuid` 로그 `pr_debug` 하향 및 `KERNEL_SU_UAPI_VERSION`을 공식 매니저 `v3.4.2 (33355-5)`와 일치하는 `5`로 정합.
+    7. `feature/sucompat.c`: 수동 훅 `ksu_handle_execveat_sucompat()`에 `/data/adb/ksud` 미설치 시 `/system/bin/sh` 폴백 추가(매니저 최초 실행 시 `libksud.so install`로 `/data/adb/ksud` 자동 부트스트랩 성공).
+- 실측(`R3CM509QPEB`, `SELinux=Enforcing`, `FATAL EXCEPTION=0`):
+  - `ReBeyondKRNL-v1.9` + `lz4hc,level=9` 3파티션 정상 부팅, `BSOHChargingDataCollector` 로그 0건, 카메라·갤러리 정상 실행.
+  - `KernelSU-Next v3.4.2` 매니저 실행 시 `작동 중 / BUILT-IN (LEGACY) / v3.4.0-legacy (33337-5) / Hook 모드: Manual / 슈퍼유저 0 / 모듈 0` 정상 표시, 경고 배너 0건, 커널 로그 `ksud installed, su goes to ksud` 및 `KsuCli: install result: true` 확인.
+  - `com.rifsxd.ksunext`, `com.beyondx.romsettings` 모두 ART `speed` 컴파일 적용 완료.
+- D드라이브 정리 및 패키징: `D:\Work\tmp` 구 임시 산출물 정리로 여유 공간 확보(`Boot70.zip`, `Boot94.zip` 원본 보존), 7파티션 `ReBeyond.X-9.5_OneUI9.5_Beta3_ZZLC_Boot103.zip` 패키징 완료.

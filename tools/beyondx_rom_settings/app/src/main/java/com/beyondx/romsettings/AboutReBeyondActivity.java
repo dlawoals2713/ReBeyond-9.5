@@ -15,7 +15,7 @@ import dev.oneuiproject.oneui.layout.ToolbarLayout;
 public class AboutReBeyondActivity extends AppCompatActivity {
 
     private static final String ROM_BETA_NUM = "3";
-    private static final String ROM_PORT_NUM = "70";
+    private static final String ROM_PORT_NUM = "103";
 
     private static final String URL_REPO_GITHUB   = "https://github.com/dlawoals2713/ReBeyond-9.5";
     private static final String URL_GPLV3         = "https://www.gnu.org/licenses/gpl-3.0.html";

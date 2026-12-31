@@ -37,8 +37,8 @@
     <string name="title_perf_profile">성능 프로파일 전환</string>
     <string name="perf_opt_0">절전 (발열 최소화)</string>
     <string name="perf_opt_1">균형 (기본, 순정 클럭)</string>
-    <string name="perf_opt_2">고성능 (안정 OC, GPU 806 MHz)</string>
-    <string name="perf_opt_3">최고성능 (최대 OC, CPU 2.91 GHz / GPU 858 MHz)</string>
+    <string name="perf_opt_2">고성능 (안정 OC, CPU 2.81 GHz / GPU 806 MHz)</string>
+    <string name="perf_opt_3">최고성능 (지속 최대, CPU 2.11/2.40/2.81 GHz / GPU 806 MHz)</string>
     <string name="toast_perf_set">성능 프로파일 적용: %1$s</string>
 
     <string name="title_keep_apps">앱 리프레시 방지 (백그라운드 유지력 강화)</string>
@@ -158,9 +158,68 @@
     <string name="toast_game_on">게임 고프레임 스푸핑 켜짐 (게임 재실행 시 적용)</string>
     <string name="toast_game_off">게임 스푸핑 해제됨</string>
 
-    <string name="title_aot_opt">코어 UI 즉시 최적화 (ART AOT 컴파일)</string>
-    <string name="desc_aot_opt">SystemUI, 런처, 설정, 키보드 등 핵심 앱을 speed 모드로 백그라운드 재최적화</string>
-    <string name="toast_aot_started">코어 UI AOT 최적화 시작됨 (약 20~40초 소요)</string>
+    <string name="title_csc_changer">CSC 변경 (Preconfig)</string>
+    <string name="desc_csc_changer_fmt">현재: %1$s (전 세계 162+ CSC 무초기화 전환)</string>
+    <string name="csc_current_label">현재 적용된 CSC</string>
+    <string name="csc_omc_info_fmt">OMC: %1$s  |  부트로더: %2$s</string>
+    <string name="csc_no_wipe_notice">데이터 초기화 없이 CSC 및 선택한 통신사 리소스를 함께 변경합니다</string>
+    <string name="csc_search_hint">CSC 코드 또는 국가/통신사 검색 (예: KOO, SKC, SJP, TMB, EUX)</string>
+    <string name="csc_sec_korea">한국 CSC (OKR)</string>
+    <string name="csc_sec_japan">일본 CSC (JP)</string>
+    <string name="csc_sec_north_america">미국 / 캐나다 CSC (OYM / OYN / OYV)</string>
+    <string name="csc_sec_china">홍콩 / 대만 / 중국 CSC (OZS / CHC)</string>
+    <string name="csc_sec_global">글로벌 / 유럽 / 아시아 / 중남미 CSC (OXM)</string>
+    <string name="csc_item_current_fmt">%1$s (현재)</string>
+    <string name="csc_btn_apply_reboot">적용 및 재시작</string>
+    <string name="csc_btn_reapply_options">옵션 적용 및 재시작</string>
+    <string name="csc_options_title">추가 변경 항목 선택 (%1$s -&gt; %2$s)</string>
+    <string name="csc_opt_bootanim">부팅 / 종료 애니메이션 변경 (%1$s)</string>
+    <string name="csc_opt_sound">부팅 / 종료 사운드 변경 (%1$s)</string>
+    <string name="csc_opt_wallpaper">CSC 기본 배경화면 적용 (%1$s)</string>
+    <string name="csc_opt_carrier_svc">통신사 프로비저닝 앱 활성화 (SDM / CID)</string>
+    <string name="csc_opt_reset_net">네트워크 / IMS 통신사 경로 전체 재적용</string>
+    <string name="csc_tag_has_anim">통신사 애니 포함</string>
+    <string name="csc_tag_stock_anim">삼성 기본 로고</string>
+    <string name="csc_tag_has_sound">통신사 사운드 포함</string>
+    <string name="csc_tag_stock_sound">무음 / 기본</string>
+    <string name="csc_tag_has_wall">배경 포함</string>
+    <string name="csc_tag_no_wall">없음 - 유지</string>
+    <string name="csc_toast_applying">CSC %1$s 및 선택한 옵션을 적용 중... 잠시 후 재시작됩니다</string>
+
+    <string name="title_aot_opt">ReBeyond App Booster (앱 최적화)</string>
+    <string name="desc_aot_opt">미최적화 앱 확인 및 Galaxy App Booster 스타일 실시간 일괄 최적화</string>
+    <string name="toast_aot_started">앱 최적화를 시작합니다</string>
+    <string name="title_app_booster">ReBeyond App Booster</string>
+    <string name="booster_scanning">설치된 앱의 최적화 상태를 스캔하는 중...</string>
+    <string name="booster_summary_fmt">최적화 완료: %1$d개  |  미최적화: %2$d개</string>
+    <string name="booster_all_done_title">모든 앱이 최적화되어 있습니다</string>
+    <string name="booster_need_opt_title">미최적화 앱 %1$d개 발견</string>
+    <string name="booster_subtitle_idle">시스템 및 기본 앱을 ARM64 네이티브 기계어(ART speed)로 컴파일해 버벅임을 줄입니다</string>
+    <string name="booster_running_title">%1$s 최적화 중...</string>
+    <string name="booster_running_progress_fmt">%1$d / %2$d (%3$d%%)  |  경과 %4$s</string>
+    <string name="booster_btn_optimize_all">미최적화 앱 전체 최적화</string>
+    <string name="booster_btn_reoptimize_all">전체 앱 재최적화</string>
+    <string name="booster_btn_core_fast">코어 UI 빠르게</string>
+    <string name="booster_btn_refresh">새로고침</string>
+    <string name="booster_btn_stop">중지</string>
+    <string name="booster_tab_unopt_fmt">미최적화 (%1$d)</string>
+    <string name="booster_tab_opt_fmt">완료 (%1$d)</string>
+    <string name="booster_tab_blocked_fmt">최적화 불가 (%1$d)</string>
+    <string name="booster_search_hint">앱 이름 또는 패키지명 검색</string>
+    <string name="booster_empty_unopt">최적화가 필요한 앱이 없습니다</string>
+    <string name="booster_empty_opt">최적화 완료된 앱이 없습니다</string>
+    <string name="booster_empty_blocked">최적화 불가 앱이 없습니다</string>
+    <string name="booster_blocked_title">Android ART 최적화 제한 앱</string>
+    <string name="booster_blocked_msg_debuggable">%1$s (%2$s) 앱은 디버그 빌드(android:debuggable=true)로 설정되어 Android ART가 AOT 컴파일을 허용하지 않습니다.</string>
+    <string name="booster_blocked_msg_vmsafemode">%1$s (%2$s) 앱은 매니페스트에 VM 안전 모드(android:vmSafeMode=true)가 선언되어 Android ART가 AOT 컴파일을 차단합니다.</string>
+    <string name="booster_blocked_msg_embedded">%1$s (%2$s) 앱은 내장 DEX 실행(android:useEmbeddedDex=true)을 요청해 Android ART가 verify 모드로 강제 유지합니다.</string>
+    <string name="btn_ok">확인</string>
+    <string name="booster_single_title">개별 앱 최적화</string>
+    <string name="booster_single_msg">%1$s (%2$s) 앱을 지금 speed 모드로 최적화할까요?</string>
+    <string name="booster_btn_optimize_now">최적화</string>
+    <string name="booster_toast_done">앱 최적화 완료 (%1$d개)</string>
+    <string name="booster_toast_canceled">최적화 중지됨 (%1$d / %2$d)</string>
+    <string name="booster_pref_summary_fmt">최적화 완료 %1$d개 · 미최적화 %2$d개</string>
 
     <string name="title_power_menu">고급 재시작 메뉴 (8종)</string>
     <string name="desc_power_menu">재시작(Normal/Soft/SystemUI), 복구모드, 다운로드, 업로드, 안전모드, 종료</string>
@@ -183,7 +242,7 @@
     <string name="desc_about_rebeyond">버전, 라이선스, 크레딧, GitHub</string>
     <string name="about_rom_name">ReBeyond ROM</string>
     <string name="footer_version">ReBeyond.X-9.5 - One UI 9.5 Beta %1$s Port #%2$s</string>
-    <string name="about_device_kernel">갤럭시 S10 5G (SM-G977N), ReBeyondKRNL v1.6, SELinux Enforcing</string>
+    <string name="about_device_kernel">갤럭시 S10 5G (SM-G977N), ReBeyondKRNL v1.9 (KernelSU-Next), SELinux Enforcing</string>
 
     <string name="about_sec_license">라이선스</string>
     <string name="about_license_title">GNU General Public License v3.0 (GPLv3)</string>

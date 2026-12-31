@@ -395,22 +395,304 @@ static bool schedtune_is_rebeyond_ui_task(struct task_struct *p)
     else:
         print("  [+] kernel/sched/tune.c already patched", flush=True)
 
-    print("\n=== [4/4] Updating exynos9820_defconfig (ReBeyondKRNL-v1.8, EROFS pcpu, HZ=300) ===", flush=True)
+    print("\n=== [4/5] Applying ReBeyondKRNL-v1.9 Stability Backports + KernelSU-Next (legacy) Manual Hook Sync ===", flush=True)
+    # 4a. Apply the 4 GPL-2.0 stability patches idempotently:
+    #     - cgroup_bpf_put balance in cgroup_sk_clone (upstream ad0f75e5f57c)
+    #     - close_range(2) syscall backport (Android 17 bionic posix_spawn)
+    #     - dwc3/f_fs gadget reconnect quiesce/recover & ep0 setup timeout
+    #     - mfc wireless charger skip unpowered I2C op_freq read
+    v19_patches = [
+        ("/mnt/d/Work/tmp/win_temp/v19_cgroup_bpf_put.patch", "kernel/cgroup/cgroup.c", "cgroup_bpf_get(sock_cgroup_ptr(skcd))"),
+        ("/mnt/d/Work/tmp/win_temp/v19_close_range.patch", "fs/open.c", "SYSCALL_DEFINE3(close_range"),
+        ("/mnt/d/Work/tmp/win_temp/v19_dwc3_ffs.patch", "drivers/usb/dwc3/gadget.c", "dwc3_gadget_quiesce"),
+        ("/mnt/d/Work/tmp/win_temp/v19_mfc_unpowered.patch", "drivers/battery_v2/mfc_charger.c", "skip i2c NACK storm"),
+    ]
+    for pfile, marker_file, marker in v19_patches:
+        if marker not in (SRC / marker_file).read_text(encoding="utf-8", errors="replace"):
+            subprocess.run(["git", "apply", pfile], check=True)
+            print(f"  [+] Applied {os.path.basename(pfile)}", flush=True)
+        else:
+            print(f"  [+] Already applied: {os.path.basename(pfile)}", flush=True)
+
+    # 4b. Sync manual hooks in fs/read_write.c, fs/devpts/inode.c, fs/stat.c, drivers/input/input.c
+    #     with KernelSU-Next legacy (UAPI v3.4.2):
+    rw = SRC / "fs/read_write.c"
+    rw_txt = rw.read_text(encoding="utf-8")
+    if "ksu_vfs_read_hook" in rw_txt or "ksu_handle_sys_read(fd, &buf, &count);" in rw_txt:
+        rw_txt = re.sub(
+            r"#ifdef CONFIG_KSU\s*\n\s*extern bool ksu_vfs_read_hook[^\n]*\n\s*extern[^\n]*ksu_handle_sys_read\([^;]*;\s*\n#endif",
+            "#ifdef CONFIG_KSU\nextern bool ksu_init_rc_hook __read_mostly;\nextern void ksu_handle_sys_read(unsigned int fd);\n#endif",
+            rw_txt,
+            count=1,
+            flags=re.S,
+        )
+        rw_txt = rw_txt.replace(
+            "\tif (unlikely(ksu_vfs_read_hook)) \n\t\tksu_handle_sys_read(fd, &buf, &count);",
+            "\tif (unlikely(ksu_init_rc_hook))\n\t\tksu_handle_sys_read(fd);",
+        )
+        assert "extern bool ksu_init_rc_hook __read_mostly;" in rw_txt, "Failed to update fs/read_write.c decl!"
+        assert "extern void ksu_handle_sys_read(unsigned int fd);" in rw_txt, "Failed to update fs/read_write.c proto!"
+        assert "ksu_handle_sys_read(fd);" in rw_txt, "Failed to update fs/read_write.c call!"
+        write_if_changed(rw, rw_txt)
+        print("  [+] fs/read_write.c: updated ksu_handle_sys_read(fd) + ksu_init_rc_hook for KSU-Next legacy", flush=True)
+
+    devpts = SRC / "fs/devpts/inode.c"
+    dp_txt = devpts.read_text(encoding="utf-8")
+    if "ksu_handle_devpts" in dp_txt:
+        dp_txt = dp_txt.replace("#ifdef CONFIG_KSU\nextern int ksu_handle_devpts(struct inode*);\n#endif\n", "")
+        dp_txt = dp_txt.replace("#ifdef CONFIG_KSU\n\tksu_handle_devpts(dentry->d_inode);\n#endif\n", "")
+        write_if_changed(devpts, dp_txt)
+        print("  [+] fs/devpts/inode.c: removed obsolete ksu_handle_devpts hook", flush=True)
+
+    fstat = SRC / "fs/stat.c"
+    fs_txt = fstat.read_text(encoding="utf-8")
+    if "ksu_handle_newfstat_ret" not in fs_txt:
+        newfstat_old = """SYSCALL_DEFINE2(newfstat, unsigned int, fd, struct stat __user *, statbuf)
+{
+\tstruct kstat stat;
+\tint error = vfs_fstat(fd, &stat);
+
+\tif (!error)
+\t\terror = cp_new_stat(&stat, statbuf);
+
+\treturn error;
+}"""
+        newfstat_new = """#ifdef CONFIG_KSU
+extern bool ksu_init_rc_hook __read_mostly;
+extern void ksu_handle_newfstat_ret(unsigned int *fd, struct stat __user **statbuf_ptr);
+#endif
+SYSCALL_DEFINE2(newfstat, unsigned int, fd, struct stat __user *, statbuf)
+{
+\tstruct kstat stat;
+\tint error = vfs_fstat(fd, &stat);
+
+\tif (!error) {
+\t\terror = cp_new_stat(&stat, statbuf);
+#ifdef CONFIG_KSU
+\t\tif (!error && unlikely(ksu_init_rc_hook))
+\t\t\tksu_handle_newfstat_ret(&fd, &statbuf);
+#endif
+\t}
+
+\treturn error;
+}"""
+        assert newfstat_old in fs_txt, "Missing SYSCALL_DEFINE2(newfstat) anchor in fs/stat.c!"
+        fs_txt = fs_txt.replace(newfstat_old, newfstat_new, 1)
+        write_if_changed(fstat, fs_txt)
+        print("  [+] fs/stat.c: added ksu_handle_newfstat_ret hook for init.rc size injection", flush=True)
+
+    inp = SRC / "drivers/input/input.c"
+    inp_txt = inp.read_text(encoding="utf-8")
+    dup_inp_decl = """#ifdef CONFIG_KSU
+extern bool ksu_input_hook __read_mostly;
+extern __attribute__((cold)) int ksu_handle_input_handle_event(
+\t\t\tunsigned int *type, unsigned int *code, int *value);
+#endif
+"""
+    dup_inp_call = """#ifdef CONFIG_KSU
+\tif (unlikely(ksu_input_hook))
+\t\tksu_handle_input_handle_event(&type, &code, &value);
+#endif
+
+\tif (is_event_supported(type, dev->evbit, EV_MAX)) {"""
+    if dup_inp_decl in inp_txt and dup_inp_call in inp_txt:
+        inp_txt = inp_txt.replace(dup_inp_decl, "", 1)
+        inp_txt = inp_txt.replace(dup_inp_call, "\tif (is_event_supported(type, dev->evbit, EV_MAX)) {", 1)
+        write_if_changed(inp, inp_txt)
+        print("  [+] drivers/input/input.c: deduplicated input_event KSU hook (kept input_handle_event)", flush=True)
+
+    # 4c. Linux 4.14 compat for KernelSU-Next legacy policy/uid_policy.c (same shim as infra/event_queue.c)
+    uid_pol = SRC / "KernelSU-Next/kernel/policy/uid_policy.c"
+    if uid_pol.exists():
+        up_txt = uid_pol.read_text(encoding="utf-8")
+        if "#ifndef EPOLLIN" not in up_txt:
+            compat_hdr = """#include <linux/version.h>
+#if LINUX_VERSION_CODE < KERNEL_VERSION(4, 16, 0)
+typedef unsigned int __poll_t;
+#endif
+#ifndef EPOLLIN
+#define EPOLLIN POLLIN
+#endif
+#ifndef EPOLLRDNORM
+#define EPOLLRDNORM POLLRDNORM
+#endif
+"""
+            up_txt = up_txt.replace("#include <linux/poll.h>\n", "#include <linux/poll.h>\n" + compat_hdr, 1)
+            write_if_changed(uid_pol, up_txt)
+            print("  [+] KernelSU-Next/kernel/policy/uid_policy.c: added Linux 4.14 __poll_t/EPOLL compat", flush=True)
+
+    # 4d. ReBeyond Boot #103 KernelSU-Next 4.14 + Android 17 reliability fixes:
+    #     (1) fs/exec.c: also hook do_execveat alongside do_execve
+    exec_c = SRC / "fs/exec.c"
+    ex_txt = exec_c.read_text(encoding="utf-8")
+    execveat_anchor = """int do_execveat(int fd, struct filename *filename,
+\t\tconst char __user *const __user *__argv,
+\t\tconst char __user *const __user *__envp,
+\t\tint flags)
+{
+\tstruct user_arg_ptr argv = { .ptr.native = __argv };
+\tstruct user_arg_ptr envp = { .ptr.native = __envp };
+
+\treturn do_execveat_common(fd, filename, argv, envp, flags);"""
+    execveat_new = """int do_execveat(int fd, struct filename *filename,
+\t\tconst char __user *const __user *__argv,
+\t\tconst char __user *const __user *__envp,
+\t\tint flags)
+{
+\tstruct user_arg_ptr argv = { .ptr.native = __argv };
+\tstruct user_arg_ptr envp = { .ptr.native = __envp };
+#ifdef CONFIG_KSU
+\tksu_handle_execveat(&fd, &filename, &argv, &envp, &flags);
+#endif
+\treturn do_execveat_common(fd, filename, argv, envp, flags);"""
+    if execveat_anchor in ex_txt:
+        ex_txt = ex_txt.replace(execveat_anchor, execveat_new, 1)
+        write_if_changed(exec_c, ex_txt)
+        print("  [+] fs/exec.c: added ksu_handle_execveat hook in do_execveat", flush=True)
+
+    #     (2) ksud_integration.c: in manual-hook sleepable syscall context, use strncpy_from_user
+    #         (avoids pagefault_disable() -EFAULT on CoW argv pages after fork on ARM64 SW PAN!)
+    ksud_c = SRC / "KernelSU-Next/kernel/runtime/ksud_integration.c"
+    kc_txt = ksud_c.read_text(encoding="utf-8")
+    old_chk = "\tif (strncpy_from_user_nofault(buf, p, buf_len) <= 0)\n\t\treturn false;"
+    new_chk = """#ifndef KSU_KPROBES_HOOK
+\tif (strncpy_from_user(buf, p, buf_len) <= 0)
+\t\treturn false;
+#else
+\tif (strncpy_from_user_nofault(buf, p, buf_len) <= 0)
+\t\treturn false;
+#endif"""
+    if old_chk in kc_txt and "#ifndef KSU_KPROBES_HOOK\n\tif (strncpy_from_user(buf, p, buf_len)" not in kc_txt:
+        kc_txt = kc_txt.replace(old_chk, new_chk, 1)
+        write_if_changed(ksud_c, kc_txt)
+        print("  [+] ksud_integration.c: sleepable strncpy_from_user in check_argv for manual-hook 4.14", flush=True)
+
+    #     (3) boot_event.c: ensure ksu_cred/selinux rules exist & crown manager immediately in on_post_fs_data()
+    be_c = SRC / "KernelSU-Next/kernel/runtime/boot_event.c"
+    be_txt = be_c.read_text(encoding="utf-8")
+    if "track_throne(false); /* ReBeyond first-boot crown */" not in be_txt:
+        be_txt = be_txt.replace(
+            '#include "manager/throne_tracker.h"\n',
+            '#include "manager/throne_tracker.h"\n#include "ksu.h"\n#include "selinux/selinux.h"\n',
+            1,
+        )
+        be_txt = be_txt.replace(
+            "\tksu_observer_init();\n",
+            "\tif (!ksu_cred) {\n\t\tapply_kernelsu_rules();\n\t\tcache_sid();\n\t\tsetup_ksu_cred();\n\t}\n\tksu_observer_init();\n\ttrack_throne(false); /* ReBeyond first-boot crown */\n",
+            1,
+        )
+        assert "track_throne(false); /* ReBeyond first-boot crown */" in be_txt
+        write_if_changed(be_c, be_txt)
+        print("  [+] boot_event.c: ensure ksu_cred + call track_throne(false) in on_post_fs_data()", flush=True)
+
+    #     (3b) lsm_hooks.c: allow packages.list rename to crown manager before ksud boot-completed too!
+    lsm_c = SRC / "KernelSU-Next/kernel/hook/lsm_hooks.c"
+    lsm_txt = lsm_c.read_text(encoding="utf-8")
+    if '#include "manager/manager_identity.h"' not in lsm_txt:
+        lsm_txt = lsm_txt.replace(
+            '#include "manager/throne_tracker.h"\n',
+            '#include "manager/throne_tracker.h"\n#include "manager/manager_identity.h"\n#include "ksu.h"\n',
+            1,
+        )
+    old_lsm = "\tif (!ksu_boot_completed) {\n\t\treturn 0;\n\t}"
+    new_lsm = "\tif (!ksu_boot_completed && (!ksu_cred || ksu_is_manager_appid_valid())) {\n\t\treturn 0;\n\t}"
+    if old_lsm in lsm_txt:
+        lsm_txt = lsm_txt.replace(old_lsm, new_lsm, 1)
+    write_if_changed(lsm_c, lsm_txt)
+    print("  [+] lsm_hooks.c: allow packages.list rename to crown manager once ksu_cred is ready", flush=True)
+
+    #     (4) throne_tracker.c: guard ksu_cred NULL + support preinstalled /system/app/KernelSUNext (with V2 sig verify!)
+    tt_c = SRC / "KernelSU-Next/kernel/manager/throne_tracker.c"
+    tt_txt = tt_c.read_text(encoding="utf-8")
+    if "if (!ksu_cred) {\n\t\tmutex_unlock(&throne_tracker_mutex);" not in tt_txt:
+        tt_txt = tt_txt.replace(
+            "\tmutex_lock(&throne_tracker_mutex);\n\tconst struct cred *old_cred = override_creds(ksu_cred);",
+            "\tmutex_lock(&throne_tracker_mutex);\n\tif (!ksu_cred) {\n\t\tmutex_unlock(&throne_tracker_mutex);\n\t\treturn;\n\t}\n\tconst struct cred *old_cred = override_creds(ksu_cred);",
+            1,
+        )
+    sys_fallback = """\t\tsearch_manager("/data/app", 2, &uid_list);
+\t\tif (!ksu_is_manager_appid_valid()) {
+\t\t\tconst char *sys_apk = "/system/app/KernelSUNext/KernelSUNext.apk";
+\t\t\tif (is_manager_apk((char *)sys_apk)) {
+\t\t\t\tlist_for_each_entry (np, &uid_list, list) {
+\t\t\t\t\tif (strcmp(np->package, "com.rifsxd.ksunext") == 0) {
+\t\t\t\t\t\tpr_info("Crowning preinstalled system manager %s (uid=%u)\\n", np->package, np->uid);
+\t\t\t\t\t\tksu_set_manager_appid(np->uid);
+\t\t\t\t\t\tstrscpy(manager_pkg, np->package, sizeof(manager_pkg));
+\t\t\t\t\t\tstrscpy(cached_manager_apk_path, sys_apk, sizeof(cached_manager_apk_path));
+\t\t\t\t\t\tbreak;
+\t\t\t\t\t}
+\t\t\t\t}
+\t\t\t}
+\t\t}"""
+    if "Crowning preinstalled system manager" not in tt_txt:
+        tt_txt = tt_txt.replace('\t\tsearch_manager("/data/app", 2, &uid_list);', sys_fallback, 1)
+        assert "Crowning preinstalled system manager" in tt_txt
+        write_if_changed(tt_c, tt_txt)
+        print("  [+] throne_tracker.c: added NULL guard + V2-verified /system/app/KernelSUNext fallback", flush=True)
+
+    #     (5) setuid_hook.c: demote noisy per-fork handle_setresuid log from pr_info -> pr_debug
+    su_c = SRC / "KernelSU-Next/kernel/hook/setuid_hook.c"
+    su_txt = su_c.read_text(encoding="utf-8")
+    if 'pr_info("handle_setresuid from %d to %d\\n"' in su_txt:
+        su_txt = su_txt.replace('pr_info("handle_setresuid from %d to %d\\n"', 'pr_debug("handle_setresuid from %d to %d\\n"', 1)
+        write_if_changed(su_c, su_txt)
+        print("  [+] setuid_hook.c: quieted handle_setresuid pr_info -> pr_debug", flush=True)
+
+    #     (6) uapi/supercall.h: report UAPI version 5 to pair cleanly with official KernelSU-Next Manager v3.4.2 (33355-5)
+    sc_h = SRC / "KernelSU-Next/uapi/supercall.h"
+    sc_txt = sc_h.read_text(encoding="utf-8")
+    if "#define KERNEL_SU_UAPI_VERSION 7" in sc_txt:
+        sc_txt = sc_txt.replace("#define KERNEL_SU_UAPI_VERSION 7", "#define KERNEL_SU_UAPI_VERSION 5", 1)
+        write_if_changed(sc_h, sc_txt)
+        print("  [+] uapi/supercall.h: set KERNEL_SU_UAPI_VERSION=5 to match official Manager v3.4.2 (33355-5)", flush=True)
+
+    #     (7) feature/sucompat.c: manual-hook ksu_handle_execveat_sucompat() must fall back to /system/bin/sh
+    #         before /data/adb/ksud is installed (matches kprobe path!), otherwise Manager's first su call
+    #         hits ENOENT on /data/adb/ksud and cannot bootstrap ksud!
+    sc_c = SRC / "KernelSU-Next/kernel/feature/sucompat.c"
+    scc_txt = sc_c.read_text(encoding="utf-8")
+    old_exec_su = """\tmemcpy((void *)filename->name, ksud_path, sizeof(ksud_path));
+
+\tescape_with_root_profile();"""
+    new_exec_su = """\tescape_with_root_profile();
+\t{
+\t\tstatic const char sh_path[] = SH_PATH;
+\t\tstruct file *f = ksu_filp_open_compat(KSUD_PATH, O_RDONLY, 0);
+\t\tif (IS_ERR(f)) {
+\t\t\tpr_warn("ksud inaccessible, falling back to sh\\n");
+\t\t\tmemcpy((void *)filename->name, sh_path, sizeof(sh_path));
+\t\t} else {
+\t\t\tfilp_close(f, NULL);
+\t\t\tmemcpy((void *)filename->name, ksud_path, sizeof(ksud_path));
+\t\t}
+\t}"""
+    if old_exec_su in scc_txt:
+        scc_txt = scc_txt.replace(old_exec_su, new_exec_su, 1)
+        write_if_changed(sc_c, scc_txt)
+        print("  [+] feature/sucompat.c: added sh fallback when /data/adb/ksud not yet installed (manual hook)", flush=True)
+
+    print("\n=== [5/5] Updating exynos9820_defconfig (ReBeyondKRNL-v1.9 + KernelSU-Next Manual Hook, EROFS pcpu, HZ=300) ===", flush=True)
     dc = SRC / "arch/arm64/configs/exynos9820_defconfig"
     d_txt = dc.read_text(encoding="utf-8").replace("\r\n", "\n")
-    d_txt = re.sub(r'CONFIG_LOCALVERSION="[^"]*"', 'CONFIG_LOCALVERSION="-ReBeyondKRNL-v1.8"', d_txt, count=1)
+    d_txt = re.sub(r'CONFIG_LOCALVERSION="[^"]*"', 'CONFIG_LOCALVERSION="-ReBeyondKRNL-v1.9"', d_txt, count=1)
     d_txt = d_txt.replace("# CONFIG_EROFS_FS_PCPU_KTHREAD is not set", "CONFIG_EROFS_FS_PCPU_KTHREAD=y")
     d_txt = d_txt.replace("CONFIG_HZ_250=y", "# CONFIG_HZ_250 is not set")
     d_txt = d_txt.replace("# CONFIG_HZ_300 is not set", "CONFIG_HZ_300=y")
     d_txt = d_txt.replace("CONFIG_HZ=250", "CONFIG_HZ=300")
+    for kline in ["CONFIG_KSU=y", "CONFIG_KSU_MANUAL_HOOK=y", "# CONFIG_KSU_KPROBES_HOOK is not set", "# CONFIG_KSU_DEBUG is not set"]:
+        kname = kline.replace("# ", "").split("=")[0].split(" ")[0]
+        d_txt = re.sub(rf"^(?:# )?{kname}(?:=.*| is not set)\n?", "", d_txt, flags=re.M)
+        d_txt = d_txt.rstrip("\n") + "\n" + kline + "\n"
     write_if_changed(dc, d_txt)
 
     dk = SRC / "drivers/Kconfig"
     dk_txt = dk.read_text(encoding="utf-8")
-    dk_txt = dk_txt.replace('source "drivers/kernelsu/Kconfig"\n', '# source "drivers/kernelsu/Kconfig"\n')
+    dk_txt = re.sub(r'(?:#\s*)+source "drivers/kernelsu/Kconfig"', 'source "drivers/kernelsu/Kconfig"', dk_txt)
+    assert '\nsource "drivers/kernelsu/Kconfig"' in dk_txt, "Failed to uncomment drivers/kernelsu/Kconfig!"
     write_if_changed(dk, dk_txt)
-    print("  [+] exynos9820_defconfig -> ReBeyondKRNL-v1.8!", flush=True)
-    print("\n[+++] ReBeyondKRNL-v1.8 source tree READY for fast incremental compile!", flush=True)
+    print("  [+] exynos9820_defconfig -> ReBeyondKRNL-v1.9 (CONFIG_KSU=y, CONFIG_KSU_MANUAL_HOOK=y)!", flush=True)
+    print("\n[+++] ReBeyondKRNL-v1.9 source tree READY for fast incremental compile!", flush=True)
 
 
 if __name__ == "__main__":

@@ -1,5 +1,5 @@
-# Exynos 9820 (S10 5G, 8GB RAM, Mali-G76 MP12) Smoothness, Early-Boot Shield & Phase-2 ROM Controls
-# persist.sys.beyondx.perf_mode: 0 = Power Save, 1 = Balanced (default), 2 = Max Performance
+# ReBeyond.X-9.5 Boot #72 (S10 5G, 8GB RAM, Mali-G76 MP12) Permanent Balanced Cpusets & ROM Controls
+# NOTE: All CPU/GPU 4-tier OC clocks & schedtune boosts are managed solely by /vendor/etc/init/beyondx_smooth_b53.rc!
 
 service beyondx_postboot_opt /system/bin/sh /system/bin/un1ca_beyondx_perf.sh auto
     class late_start
@@ -33,8 +33,11 @@ service beyondx_restart_sysui /system/bin/sh /system/bin/un1ca_beyondx_perf.sh r
     disabled
     oneshot
 
-# Reduce UFS random-read amplification BEFORE system_server & post-unlock boot storm
+# Reduce UFS random-read amplification BEFORE system_server starts
 on post-fs-data
+    # Clear stale S26U 120Hz hs_mode in /data/property BEFORE SurfaceFlinger starts
+    setprop persist.sys.sf.hs_mode 0
+    setprop persist.sys.sf.hs_mode_sub 0
     write /sys/block/sda/queue/read_ahead_kb 128
     write /sys/block/sda/queue/iostats 0
     write /sys/block/sda/queue/add_random 0
@@ -48,162 +51,41 @@ on property:sys.boot_completed=1
     stop traced_probes
     stop perfmond
 
-    # UFS & VM anti-refresh defaults (8GB RAM S10 5G, SELinux-valid nodes only)
-    write /sys/block/sda/queue/read_ahead_kb 128
-    write /sys/block/sda/queue/iostats 0
-    write /sys/block/sda/queue/add_random 0
-    write /proc/sys/vm/swappiness 45
-    write /proc/sys/vm/page-cluster 0
-    write /proc/sys/vm/dirty_ratio 20
-    write /proc/sys/vm/dirty_background_ratio 10
-
-    # Fast schedutil ramp-up across all 3 Exynos 9820 clusters
-    write /sys/devices/system/cpu/cpu0/cpufreq/schedutil/freqvar_up_rate_limit 1
-    write /sys/devices/system/cpu/cpu4/cpufreq/schedutil/freqvar_up_rate_limit 1
-    write /sys/devices/system/cpu/cpu6/cpufreq/schedutil/freqvar_up_rate_limit 1
-    write /sys/devices/system/cpu/cpu0/cpufreq/schedutil/up_rate_limit_us 500
-    write /sys/devices/system/cpu/cpu4/cpufreq/schedutil/up_rate_limit_us 500
-    write /sys/devices/system/cpu/cpu6/cpufreq/schedutil/up_rate_limit_us 500
-    write /dev/stune/top-app/schedtune.ontime_en 1
-    write /dev/stune/top-app/schedtune.util_est_en 1
-    write /dev/stune/top-app/schedtune.prefer_idle 1
-    write /dev/stune/foreground/schedtune.ontime_en 1
-    write /dev/stune/foreground/schedtune.util_est_en 1
-    write /dev/stune/foreground/schedtune.prefer_idle 1
-
-    # Engage 70s Early-Boot Storm Shield (reserves big M4 cores 6-7 for interactive UI!)
-    setprop debug.beyondx.early_boot_shield 1
-
-    # Start post-boot shield controller, device_config & smart AOT compiler
-    start beyondx_postboot_opt
-
-# Early-Boot Storm Shield ON (first 70s after boot, during 300+ proc USER_UNLOCKED storm):
-# Confine background & system-background to 2 little cores (0-1) and foreground services to 0-5
-# so SystemUI, Launcher, and active top-app keep uncontested ownership of big M4 cores 6-7!
-on property:debug.beyondx.early_boot_shield=1
-    write /dev/cpuset/background/cpus 0-1
-    write /dev/cpuset/system-background/cpus 0-1
-    write /dev/cpuset/restricted/cpus 0-1
-    write /dev/cpuset/foreground/cpus 0-5
-    write /dev/cpuset/top-app/cpus 0-7
-    write /dev/stune/background/schedtune.boost 0
-    write /dev/stune/background/schedtune.prefer_idle 0
-    write /dev/stune/foreground/schedtune.boost 5
-    write /dev/stune/top-app/schedtune.prefer_perf 1
-    write /dev/stune/top-app/schedtune.boost 35
-
-# Early-Boot Storm Shield OFF (restores normal cpusets after boot storm settles)
-on property:debug.beyondx.early_boot_shield=0
+    # 1:1 Stock One UI 4.1 S10 5G cpusets (frees cpu3 from bg; unlocks M4 big cores 6-7 for foreground!)
     write /dev/cpuset/background/cpus 0-2
     write /dev/cpuset/system-background/cpus 0-2
     write /dev/cpuset/restricted/cpus 0-2
     write /dev/cpuset/foreground/cpus 0-7
     write /dev/cpuset/top-app/cpus 0-7
 
-on property:debug.beyondx.early_boot_shield=0 && property:persist.sys.beyondx.perf_mode=0
-    write /dev/stune/top-app/schedtune.prefer_perf 0
-    write /dev/stune/top-app/schedtune.boost 0
-    write /dev/stune/foreground/schedtune.prefer_perf 0
-    write /dev/stune/foreground/schedtune.boost 0
+    # UFS & VM defaults (8GB RAM S10 5G)
+    write /sys/block/sda/queue/read_ahead_kb 128
+    write /sys/block/sda/queue/iostats 0
+    write /sys/block/sda/queue/add_random 0
+    write /proc/sys/vm/swappiness 60
+    write /proc/sys/vm/watermark_scale_factor 30
+    write /proc/sys/vm/page-cluster 0
+    write /proc/sys/vm/dirty_ratio 20
+    write /proc/sys/vm/dirty_background_ratio 10
 
-on property:debug.beyondx.early_boot_shield=0 && property:persist.sys.beyondx.perf_mode=1
-    write /dev/stune/top-app/schedtune.prefer_perf 1
-    write /dev/stune/top-app/schedtune.boost 12
-    write /dev/stune/foreground/schedtune.prefer_perf 1
-    write /dev/stune/foreground/schedtune.boost 10
+    # Balanced 2ms schedutil ramp-up (2x faster than Stock 4.1 4ms, half the sugov CPU thrash of 1ms)
+    write /sys/devices/system/cpu/cpu0/cpufreq/schedutil/freqvar_up_rate_limit 2
+    write /sys/devices/system/cpu/cpu4/cpufreq/schedutil/freqvar_up_rate_limit 2
+    write /sys/devices/system/cpu/cpu6/cpufreq/schedutil/freqvar_up_rate_limit 2
+    write /sys/devices/system/cpu/cpu0/cpufreq/schedutil/up_rate_limit_us 4000
+    write /sys/devices/system/cpu/cpu4/cpufreq/schedutil/up_rate_limit_us 4000
+    write /sys/devices/system/cpu/cpu6/cpufreq/schedutil/up_rate_limit_us 4000
 
-on property:debug.beyondx.early_boot_shield=0 && property:persist.sys.beyondx.perf_mode=2
-    write /dev/stune/top-app/schedtune.prefer_perf 1
-    write /dev/stune/top-app/schedtune.boost 30
-    write /dev/stune/foreground/schedtune.prefer_perf 1
-    write /dev/stune/foreground/schedtune.boost 20
-
-on property:debug.beyondx.early_boot_shield=0 && property:persist.sys.beyondx.perf_mode=3
-    write /dev/stune/top-app/schedtune.prefer_perf 1
-    write /dev/stune/top-app/schedtune.boost 35
-    write /dev/stune/foreground/schedtune.prefer_perf 1
-    write /dev/stune/foreground/schedtune.boost 20
+    # Apply keep_apps setting cleanly (zero background dex2oat storm!)
+    start beyondx_postboot_opt
 
 # Default perf_mode = 1 (Balanced) when unset
 on property:sys.boot_completed=1 && property:persist.sys.beyondx.perf_mode=
     setprop persist.sys.beyondx.perf_mode 1
 
-on property:sys.boot_completed=1 && property:persist.sys.beyondx.perf_mode=0
-    write /sys/kernel/ems/eff_mode 1
-    write /sys/devices/system/cpu/cpu0/cpufreq/schedutil/down_rate_limit_us 5000
-    write /sys/devices/system/cpu/cpu4/cpufreq/schedutil/down_rate_limit_us 5000
-    write /sys/devices/system/cpu/cpu6/cpufreq/schedutil/down_rate_limit_us 5000
-    write /sys/devices/system/cpu/cpu0/cpufreq/schedutil/freqvar_st_boost 0
-    write /sys/devices/system/cpu/cpu4/cpufreq/schedutil/freqvar_st_boost 0
-    write /sys/devices/system/cpu/cpu6/cpufreq/schedutil/freqvar_st_boost 0
-    write /dev/stune/top-app/schedtune.prefer_perf 0
-    write /dev/stune/top-app/schedtune.boost 0
-    write /dev/stune/foreground/schedtune.prefer_perf 0
-    write /dev/stune/foreground/schedtune.boost 0
-    write /sys/devices/platform/18500000.mali/dvfs_governor 0
-    write /sys/devices/platform/18500000.mali/dvfs_min_lock 156000
-    write /sys/devices/platform/18500000.mali/dvfs_period 80
-
-on property:sys.boot_completed=1 && property:persist.sys.beyondx.perf_mode=1
-    write /sys/kernel/ems/eff_mode 0
-    write /sys/devices/system/cpu/cpu0/cpufreq/schedutil/freqvar_down_rate_limit 25
-    write /sys/devices/system/cpu/cpu4/cpufreq/schedutil/freqvar_down_rate_limit 25
-    write /sys/devices/system/cpu/cpu6/cpufreq/schedutil/freqvar_down_rate_limit 25
-    write /sys/devices/system/cpu/cpu0/cpufreq/schedutil/down_rate_limit_us 25000
-    write /sys/devices/system/cpu/cpu4/cpufreq/schedutil/down_rate_limit_us 25000
-    write /sys/devices/system/cpu/cpu6/cpufreq/schedutil/down_rate_limit_us 25000
-    write /sys/devices/system/cpu/cpu0/cpufreq/schedutil/freqvar_st_boost 10
-    write /sys/devices/system/cpu/cpu4/cpufreq/schedutil/freqvar_st_boost 15
-    write /sys/devices/system/cpu/cpu6/cpufreq/schedutil/freqvar_st_boost 15
-    write /dev/stune/top-app/schedtune.prefer_perf 1
-    write /dev/stune/top-app/schedtune.boost 12
-    write /dev/stune/foreground/schedtune.prefer_perf 1
-    write /dev/stune/foreground/schedtune.boost 10
-    write /sys/devices/platform/18500000.mali/dvfs_governor 4
-    write /sys/devices/platform/18500000.mali/dvfs_min_lock 200000
-    write /sys/devices/platform/18500000.mali/dvfs_period 20
-
-on property:sys.boot_completed=1 && property:persist.sys.beyondx.perf_mode=2
-    write /sys/kernel/ems/eff_mode 0
-    write /sys/devices/system/cpu/cpu0/cpufreq/schedutil/freqvar_down_rate_limit 40
-    write /sys/devices/system/cpu/cpu4/cpufreq/schedutil/freqvar_down_rate_limit 40
-    write /sys/devices/system/cpu/cpu6/cpufreq/schedutil/freqvar_down_rate_limit 40
-    write /sys/devices/system/cpu/cpu0/cpufreq/schedutil/down_rate_limit_us 50000
-    write /sys/devices/system/cpu/cpu4/cpufreq/schedutil/down_rate_limit_us 50000
-    write /sys/devices/system/cpu/cpu6/cpufreq/schedutil/down_rate_limit_us 50000
-    write /sys/devices/system/cpu/cpu0/cpufreq/schedutil/freqvar_st_boost 25
-    write /sys/devices/system/cpu/cpu4/cpufreq/schedutil/freqvar_st_boost 40
-    write /sys/devices/system/cpu/cpu6/cpufreq/schedutil/freqvar_st_boost 35
-    write /dev/stune/top-app/schedtune.prefer_perf 1
-    write /dev/stune/top-app/schedtune.boost 30
-    write /dev/stune/foreground/schedtune.prefer_perf 1
-    write /dev/stune/foreground/schedtune.boost 20
-    write /sys/devices/platform/18500000.mali/dvfs_governor 4
-    write /sys/devices/platform/18500000.mali/dvfs_min_lock 325000
-    write /sys/devices/platform/18500000.mali/dvfs_period 12
-
-on property:sys.boot_completed=1 && property:persist.sys.beyondx.perf_mode=3
-    write /sys/kernel/ems/eff_mode 0
-    write /sys/devices/system/cpu/cpu0/cpufreq/schedutil/freqvar_down_rate_limit 50
-    write /sys/devices/system/cpu/cpu4/cpufreq/schedutil/freqvar_down_rate_limit 50
-    write /sys/devices/system/cpu/cpu6/cpufreq/schedutil/freqvar_down_rate_limit 50
-    write /sys/devices/system/cpu/cpu0/cpufreq/schedutil/down_rate_limit_us 60000
-    write /sys/devices/system/cpu/cpu4/cpufreq/schedutil/down_rate_limit_us 60000
-    write /sys/devices/system/cpu/cpu6/cpufreq/schedutil/down_rate_limit_us 60000
-    write /sys/devices/system/cpu/cpu0/cpufreq/schedutil/freqvar_st_boost 35
-    write /sys/devices/system/cpu/cpu4/cpufreq/schedutil/freqvar_st_boost 45
-    write /sys/devices/system/cpu/cpu6/cpufreq/schedutil/freqvar_st_boost 45
-    write /dev/stune/top-app/schedtune.prefer_perf 1
-    write /dev/stune/top-app/schedtune.boost 35
-    write /dev/stune/foreground/schedtune.prefer_perf 1
-    write /dev/stune/foreground/schedtune.boost 20
-    write /sys/devices/platform/18500000.mali/dvfs_governor 4
-    write /sys/devices/platform/18500000.mali/dvfs_min_lock 377000
-    write /sys/devices/platform/18500000.mali/dvfs_period 10
-
 # Anti App Refresh (8GB RAM background keep-alive)
 on property:sys.boot_completed=1 && property:persist.sys.beyondx.keep_apps=1
-    write /proc/sys/vm/swappiness 40
+    write /proc/sys/vm/swappiness 50
     start beyondx_apply_keep_apps
 
 on property:sys.boot_completed=1 && property:persist.sys.beyondx.keep_apps=0
@@ -238,7 +120,7 @@ on property:sys.boot_completed=1 && property:persist.sys.beyondx.charge_bypass=1
 on property:sys.boot_completed=1 && property:persist.sys.beyondx.charge_bypass=0
     write /sys/class/power_supply/battery/batt_slate_mode 0
 
-# Game / Benchmark SDHMS Throttling Mitigation (GPU max clock managed cleanly by vendor perf_mode 0/1/2/3)
+# Game / Benchmark SDHMS Throttling Mitigation
 on property:sys.boot_completed=1 && property:persist.sys.beyondx.sdhms_relax=1
     setprop dev.ssrm.turbo true
     setprop debug.graphics.game_default_frame_rate.disabled true
@@ -252,15 +134,150 @@ on property:sys.boot_completed=1 && property:persist.sys.beyondx.sdhms_relax=0
 on property:sys.boot_completed=1 && property:persist.sys.beyondx.hbm_boost=1
     write /sys/class/lcd/panel/lux 40000
 
-on property:sys.boot_completed=1 && property:persist.sys.beyondx.hbm_boost=0
-    write /sys/class/lcd/panel/lux 0
 
 # On-demand Core UI AOT optimization triggered from ROM Settings
 on property:sys.beyondx.aot_now=1
     setprop sys.beyondx.aot_now 0
     start beyondx_aot_now
 
-# Clean SystemUI restart triggered from ReBeyond Settings (Power menu, Punch-Hole VI, Clock Seconds)
+# Clean SystemUI restart triggered from ReBeyond Settings
 on property:sys.beyondx.restart_sysui=1
     setprop sys.beyondx.restart_sysui 0
     start beyondx_restart_sysui
+
+# ReBeyond Zero-Wipe All-Region Preconfig CSC Changer (preserves /data 100%)
+on property:persist.sys.rebeyond.csc_apply=1 && property:persist.sys.rebeyond.csc_bootanim=1
+    rm /omr/res/media/bootsamsung.qmg
+    rm /omr/res/media/bootsamsungloop.qmg
+    rm /omr/res/media/bootsamsungcarrier.qmg
+    rm /omr/res/media/shutdown.qmg
+    rm /omr/res/media/video/shutdown/shutdown.qmg
+    rm /omr/res/media/video/shutdown/shutdownloop.qmg
+
+on property:persist.sys.rebeyond.csc_apply=1 && property:persist.sys.rebeyond.csc_bootanim=0
+    mkdir /omr/res 0755 root root
+    mkdir /omr/res/media 0755 root root
+    mkdir /omr/res/media/video 0755 root root
+    mkdir /omr/res/media/video/shutdown 0755 root root
+    copy /system/media/bootsamsung.qmg /omr/res/media/bootsamsung.qmg
+    copy /system/media/bootsamsungloop.qmg /omr/res/media/bootsamsungloop.qmg
+    copy /system/media/shutdown.qmg /omr/res/media/shutdown.qmg
+    copy /system/media/shutdown.qmg /omr/res/media/video/shutdown/shutdown.qmg
+    rm /omr/res/media/video/shutdown/shutdownloop.qmg
+    chmod 0644 /omr/res/media/bootsamsung.qmg
+    chmod 0644 /omr/res/media/bootsamsungloop.qmg
+    chmod 0644 /omr/res/media/shutdown.qmg
+    chmod 0644 /omr/res/media/video/shutdown/shutdown.qmg
+    restorecon_recursive /omr/res
+
+on property:persist.sys.rebeyond.csc_apply=1 && property:persist.sys.rebeyond.csc_sound=1
+    rm /omr/res/media/audio/ui/PowerOn.ogg
+    rm /omr/res/media/audio/ui/PowerOff.ogg
+
+on property:persist.sys.rebeyond.csc_apply=1 && property:persist.sys.rebeyond.csc_sound=0
+    mkdir /omr/res 0755 root root
+    mkdir /omr/res/media 0755 root root
+    mkdir /omr/res/media/audio 0755 root root
+    mkdir /omr/res/media/audio/ui 0755 root root
+    copy /system/media/audio/ui/ReBeyondSilent.ogg /omr/res/media/audio/ui/PowerOn.ogg
+    copy /system/media/audio/ui/ReBeyondSilent.ogg /omr/res/media/audio/ui/PowerOff.ogg
+    chmod 0644 /omr/res/media/audio/ui/PowerOn.ogg
+    chmod 0644 /omr/res/media/audio/ui/PowerOff.ogg
+    restorecon_recursive /omr/res
+
+on property:persist.sys.rebeyond.csc_apply=1 && property:persist.sys.rebeyond.csc_reset_net=1
+    write /efs/imei/omcnw_code.dat ${persist.sys.rebeyond.csc_target}
+    chmod 0664 /efs/imei/omcnw_code.dat
+    chown radio root /efs/imei/omcnw_code.dat
+    rm /efs/imei/countryiso_code.json
+    setprop persist.sys.omc_path ""
+    setprop persist.sys.omcnw_path ""
+    setprop persist.sys.omc_etcpath ""
+    setprop persist.sys.prev_salescode ""
+    setprop persist.sys.prev_omcnwcode ""
+    setprop persist.sys.prev_countryisocode ""
+    setprop persist.sys.prev_activatedid ""
+
+on property:persist.sys.rebeyond.csc_apply=1
+    write /efs/imei/mps_code.dat ${persist.sys.rebeyond.csc_target}
+    chmod 0664 /efs/imei/mps_code.dat
+    chown radio system /efs/imei/mps_code.dat
+    setprop persist.sys.rebeyond.csc_apply 0
+
+# ReBeyond App Booster (Galaxy App Booster style live scan & ART AOT compile)
+service beyondx_aot_scan /system/bin/sh /system/bin/un1ca_beyondx_perf.sh scan
+    class late_start
+    user shell
+    group shell log
+    seclabel u:r:shell:s0
+    disabled
+    oneshot
+
+service beyondx_aot_booster /system/bin/sh /system/bin/un1ca_beyondx_perf.sh booster
+    class late_start
+    user shell
+    group shell log
+    seclabel u:r:shell:s0
+    disabled
+    oneshot
+
+on property:sys.rebeyond.aot.cmd=scan
+    setprop sys.rebeyond.aot.cmd 0
+    start beyondx_aot_scan
+
+on property:sys.rebeyond.aot.cmd=run
+    setprop sys.rebeyond.aot.cmd 0
+    start beyondx_aot_booster
+
+# ReBeyond Boot #102: Prevent Samsung init.rc sys.dexopt.ctrl=false from clearing dex2oat little-core isolation
+on property:sys.dexopt.ctrl=false
+    setprop dalvik.vm.dex2oat-cpu-set "0,1,2,3"
+    setprop dalvik.vm.dex2oat-threads 4
+
+on property:sys.boot_completed=1
+    setprop dalvik.vm.dex2oat-cpu-set "0,1,2,3"
+    setprop dalvik.vm.dex2oat-threads 4
+
+on property:sys.boot_completed=1
+    write /proc/sys/kernel/printk "3 4 1 3"
+    setprop persist.log.tag.BSOHChargingDataCollector S
+    setprop persist.log.tag.BattUtils S
+    setprop persist.log.tag.OngoingActivityController S
+    setprop persist.log.tag.OngoingChipAdapter S
+    setprop persist.log.tag.SamsungChipsController S
+    setprop persist.log.tag.HeatmapThread S
+    setprop persist.log.tag.SemWifiUsabilityStatsMonitor S
+    setprop persist.log.tag.NearbyConnections S
+
+on property:sys.boot_completed=1
+    write /proc/sys/kernel/printk "3 4 1 3"
+    setprop persist.log.tag.BSOHChargingDataCollector S
+    setprop persist.log.tag.BattUtils S
+    setprop persist.log.tag.OngoingActivityController S
+    setprop persist.log.tag.OngoingChipAdapter S
+    setprop persist.log.tag.SamsungChipsController S
+    setprop persist.log.tag.HeatmapThread S
+    setprop persist.log.tag.SemWifiUsabilityStatsMonitor S
+    setprop persist.log.tag.NearbyConnections S
+
+# ReBeyond Boot #103: Suppress noisy 1s charging/Wi-Fi debug log spam (saves logd & system_server CPU/battery)
+on post-fs-data
+    setprop persist.log.tag.BSOHChargingDataCollector S
+    setprop persist.log.tag.BattUtils S
+    setprop persist.log.tag.OngoingActivityController S
+    setprop persist.log.tag.OngoingChipAdapter S
+    setprop persist.log.tag.SamsungChipsController S
+    setprop persist.log.tag.HeatmapThread S
+    setprop persist.log.tag.SemWifiUsabilityStatsMonitor S
+    setprop persist.log.tag.NearbyConnections S
+
+on property:sys.boot_completed=1
+    write /proc/sys/kernel/printk "3 4 1 3"
+    setprop persist.log.tag.BSOHChargingDataCollector S
+    setprop persist.log.tag.BattUtils S
+    setprop persist.log.tag.OngoingActivityController S
+    setprop persist.log.tag.OngoingChipAdapter S
+    setprop persist.log.tag.SamsungChipsController S
+    setprop persist.log.tag.HeatmapThread S
+    setprop persist.log.tag.SemWifiUsabilityStatsMonitor S
+    setprop persist.log.tag.NearbyConnections S

@@ -37,8 +37,8 @@
     <string name="title_perf_profile">Performance Profile</string>
     <string name="perf_opt_0">Power Save (Low Heat)</string>
     <string name="perf_opt_1">Balanced (Default, Stock Clocks)</string>
-    <string name="perf_opt_2">High Performance (Safe OC, 806 MHz GPU)</string>
-    <string name="perf_opt_3">Ultimate (Max OC, 2.91 GHz CPU / 858 MHz GPU)</string>
+    <string name="perf_opt_2">High Performance (Safe OC, 2.81 GHz CPU / 806 MHz GPU)</string>
+    <string name="perf_opt_3">Ultimate (Max Sustained, 2.11/2.40/2.81 GHz / 806 MHz GPU)</string>
     <string name="toast_perf_set">Performance profile applied: %1$s</string>
 
     <string name="title_keep_apps">Anti App Refresh (Background Keep-Alive)</string>
@@ -158,9 +158,68 @@
     <string name="toast_game_on">Game High-FPS spoof enabled (applies on game restart)</string>
     <string name="toast_game_off">Game spoofing disabled</string>
 
-    <string name="title_aot_opt">Core UI Instant Optimization (ART AOT Compile)</string>
-    <string name="desc_aot_opt">Recompile SystemUI, Launcher, Settings, and Keyboard in speed mode in background</string>
-    <string name="toast_aot_started">Core UI AOT optimization started (takes ~20-40 sec)</string>
+    <string name="title_csc_changer">CSC Changer (Preconfig)</string>
+    <string name="desc_csc_changer_fmt">Current: %1$s (All-Region 162+ CSCs, zero wipe)</string>
+    <string name="csc_current_label">Current Active CSC</string>
+    <string name="csc_omc_info_fmt">OMC: %1$s  |  Bootloader: %2$s</string>
+    <string name="csc_no_wipe_notice">Switches CSC and selected carrier assets without wiping user data</string>
+    <string name="csc_search_hint">Search CSC code or region (e.g. KOO, SKC, SJP, TMB, EUX)</string>
+    <string name="csc_sec_korea">Korea CSC (OKR)</string>
+    <string name="csc_sec_japan">Japan CSC (JP)</string>
+    <string name="csc_sec_north_america">US &amp; Canada CSC (OYM / OYN / OYV)</string>
+    <string name="csc_sec_china">Hong Kong / Taiwan / China CSC (OZS / CHC)</string>
+    <string name="csc_sec_global">Global / Europe / Asia / LatAm CSC (OXM)</string>
+    <string name="csc_item_current_fmt">%1$s (Current)</string>
+    <string name="csc_btn_apply_reboot">Apply &amp; Reboot</string>
+    <string name="csc_btn_reapply_options">Apply Options &amp; Reboot</string>
+    <string name="csc_options_title">Additional Changes (%1$s -&gt; %2$s)</string>
+    <string name="csc_opt_bootanim">Boot / Shutdown Animation (%1$s)</string>
+    <string name="csc_opt_sound">Boot / Shutdown Audio (%1$s)</string>
+    <string name="csc_opt_wallpaper">CSC Default Wallpaper (%1$s)</string>
+    <string name="csc_opt_carrier_svc">Carrier Provisioning Services (SDM / CID)</string>
+    <string name="csc_opt_reset_net">Reload Carrier Network / IMS Config</string>
+    <string name="csc_tag_has_anim">Carrier Anim</string>
+    <string name="csc_tag_stock_anim">Stock Logo</string>
+    <string name="csc_tag_has_sound">Carrier Audio</string>
+    <string name="csc_tag_stock_sound">Silent / Stock</string>
+    <string name="csc_tag_has_wall">Included</string>
+    <string name="csc_tag_no_wall">None - Keep Current</string>
+    <string name="csc_toast_applying">Applying CSC %1$s &amp; options... Rebooting shortly</string>
+
+    <string name="title_aot_opt">ReBeyond App Booster</string>
+    <string name="desc_aot_opt">View unoptimized apps and compile system/user apps with live progress</string>
+    <string name="toast_aot_started">App Booster optimization started</string>
+    <string name="title_app_booster">ReBeyond App Booster</string>
+    <string name="booster_scanning">Scanning app optimization status...</string>
+    <string name="booster_summary_fmt">Optimized: %1$d  |  Unoptimized: %2$d</string>
+    <string name="booster_all_done_title">All apps are optimized</string>
+    <string name="booster_need_opt_title">%1$d apps need optimization</string>
+    <string name="booster_subtitle_idle">Compiles unoptimized system &amp; user apps into native ARM64 code (ART speed)</string>
+    <string name="booster_running_title">Optimizing %1$s...</string>
+    <string name="booster_running_progress_fmt">%1$d / %2$d (%3$d%%)  |  %4$s</string>
+    <string name="booster_btn_optimize_all">Optimize Unoptimized</string>
+    <string name="booster_btn_reoptimize_all">Re-optimize All</string>
+    <string name="booster_btn_core_fast">Core UI Only</string>
+    <string name="booster_btn_refresh">Refresh</string>
+    <string name="booster_btn_stop">Stop</string>
+    <string name="booster_tab_unopt_fmt">Unopt (%1$d)</string>
+    <string name="booster_tab_opt_fmt">Done (%1$d)</string>
+    <string name="booster_tab_blocked_fmt">Blocked (%1$d)</string>
+    <string name="booster_search_hint">Search app name or package</string>
+    <string name="booster_empty_unopt">No unoptimized apps found</string>
+    <string name="booster_empty_opt">No optimized apps yet</string>
+    <string name="booster_empty_blocked">No restricted apps found</string>
+    <string name="booster_blocked_title">Optimization Restricted by ART</string>
+    <string name="booster_blocked_msg_debuggable">%1$s (%2$s) is a debuggable build (android:debuggable=true), so Android ART keeps it at verify mode.</string>
+    <string name="booster_blocked_msg_vmsafemode">%1$s (%2$s) requests VM Safe Mode (android:vmSafeMode=true), so Android ART disables AOT compilation.</string>
+    <string name="booster_blocked_msg_embedded">%1$s (%2$s) requests embedded DEX (android:useEmbeddedDex=true), so Android ART restricts it to verify mode.</string>
+    <string name="btn_ok">OK</string>
+    <string name="booster_single_title">Optimize App</string>
+    <string name="booster_single_msg">Compile %1$s (%2$s) in speed mode now?</string>
+    <string name="booster_btn_optimize_now">Optimize</string>
+    <string name="booster_toast_done">Optimization complete (%1$d apps)</string>
+    <string name="booster_toast_canceled">Optimization stopped (%1$d / %2$d)</string>
+    <string name="booster_pref_summary_fmt">Optimized %1$d / Unoptimized %2$d</string>
 
     <string name="title_power_menu">Advanced Power Menu (8 Actions)</string>
     <string name="desc_power_menu">Reboot (Normal/Soft/SystemUI), Recovery, Download, Upload, Safe Mode, Power Off</string>
@@ -183,7 +242,7 @@
     <string name="desc_about_rebeyond">Version, License, Credits, GitHub</string>
     <string name="about_rom_name">ReBeyond ROM</string>
     <string name="footer_version">ReBeyond.X-9.5 - One UI 9.5 Beta %1$s Port #%2$s</string>
-    <string name="about_device_kernel">Galaxy S10 5G (SM-G977N), ReBeyondKRNL v1.6, SELinux Enforcing</string>
+    <string name="about_device_kernel">Galaxy S10 5G (SM-G977N), ReBeyondKRNL v1.9 (KernelSU-Next), SELinux Enforcing</string>
 
     <string name="about_sec_license">License</string>
     <string name="about_license_title">GNU General Public License v3.0 (GPLv3)</string>

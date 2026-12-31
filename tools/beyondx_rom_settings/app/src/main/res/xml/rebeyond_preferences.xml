@@ -131,6 +131,11 @@
             app:persistent="false" />
 
         <Preference
+            android:key="pref_csc_changer"
+            android:title="@string/title_csc_changer"
+            app:persistent="false" />
+
+        <Preference
             android:key="pref_aot_opt"
             android:title="@string/title_aot_opt"
             android:summary="@string/desc_aot_opt"

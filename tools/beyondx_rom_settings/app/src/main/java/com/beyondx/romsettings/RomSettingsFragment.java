@@ -10,6 +10,7 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.PowerManager;
+import android.os.SystemClock;
 import android.provider.Settings;
 import android.util.TypedValue;
 import android.view.LayoutInflater;
@@ -75,6 +76,65 @@ public class RomSettingsFragment extends PreferenceFragmentCompat {
         setPreferencesFromResource(R.xml.rebeyond_preferences, rootKey);
         mAccentColor = resolvePrimaryColor();
         bindAllPreferences();
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        Preference prefAot = findPreference("pref_aot_opt");
+        if (prefAot != null && getContext() != null) {
+            updateBoosterSummary(getContext().getContentResolver(), prefAot);
+        }
+    }
+
+    private void updateBoosterSummary(ContentResolver cr, Preference prefAot) {
+        // If cached scan predates current boot (e.g. after ROM flash/update), auto-rescan instead of showing stale 100%!
+        long bootEpochSec = (System.currentTimeMillis() - SystemClock.elapsedRealtime()) / 1000L;
+        long lastScanTs = Settings.Global.getLong(cr, AppBoosterActivity.KEY_AOT_SCAN_TS, 0L);
+        if (lastScanTs > 0L && lastScanTs < bootEpochSec) {
+            Settings.Global.putString(cr, AppBoosterActivity.KEY_AOT_COUNTS, "");
+            prefAot.setSummary(R.string.booster_scanning);
+            setSysProp("sys.rebeyond.aot.cmd", "scan");
+            mHandler.postDelayed(() -> {
+                if (isAdded() && getContext() != null) {
+                    updateBoosterSummary(getContext().getContentResolver(), prefAot);
+                }
+            }, 2500L);
+            return;
+        }
+        String counts = Settings.Global.getString(cr, AppBoosterActivity.KEY_AOT_COUNTS);
+        if (counts != null && !counts.isEmpty()) {
+            String[] p = counts.split("\\|");
+            if (p.length >= 2) {
+                try {
+                    int opt = Integer.parseInt(p[0].trim());
+                    int unopt = Integer.parseInt(p[1].trim());
+                    if (opt + unopt > 0) {
+                        applyAccentSummary(prefAot, getString(R.string.booster_pref_summary_fmt, opt, unopt));
+                        return;
+                    }
+                } catch (Throwable ignored) {}
+            }
+        }
+        String raw = Settings.Global.getString(cr, AppBoosterActivity.KEY_AOT_LIST);
+        if (raw == null || raw.isEmpty()) {
+            prefAot.setSummary(R.string.desc_aot_opt);
+            return;
+        }
+        int opt = 0, unopt = 0;
+        for (String ln : raw.split("\n")) {
+            int eq = ln.indexOf('=');
+            if (eq <= 0 || eq >= ln.length() - 1) continue;
+            String st = ln.substring(eq + 1).trim();
+            if ("unknown".equals(st)) continue;
+            if (AppBoosterActivity.isOptimizedStatus(st)) opt++;
+            else unopt++;
+        }
+        if (opt + unopt > 0) {
+            applyAccentSummary(prefAot, getString(R.string.booster_pref_summary_fmt, opt, unopt));
+        } else {
+            prefAot.setSummary(R.string.desc_aot_opt);
+        }
     }
 
     private void bindAllPreferences() {
@@ -369,11 +429,25 @@ public class RomSettingsFragment extends PreferenceFragmentCompat {
                     showToast(getString(on ? R.string.toast_game_on : R.string.toast_game_off));
                 });
 
+        Preference prefCsc = findPreference("pref_csc_changer");
+        if (prefCsc != null) {
+            String curCsc = getSysProp("ro.csc.sales_code", "EUX");
+            String curIso = getSysProp("ro.csc.countryiso_code", "");
+            String cscSum = curIso.isEmpty()
+                    ? getString(R.string.desc_csc_changer_fmt, curCsc)
+                    : getString(R.string.desc_csc_changer_fmt, curCsc + " (" + curIso + ")");
+            applyAccentSummary(prefCsc, cscSum);
+            prefCsc.setOnPreferenceClickListener(p -> {
+                startActivity(new Intent(requireContext(), CscChangerActivity.class));
+                return true;
+            });
+        }
+
         Preference prefAot = findPreference("pref_aot_opt");
         if (prefAot != null) {
+            updateBoosterSummary(cr, prefAot);
             prefAot.setOnPreferenceClickListener(p -> {
-                Settings.Global.putString(cr, KEY_POWER_CMD, "aot_optimize");
-                showToast(getString(R.string.toast_aot_started));
+                startActivity(new Intent(requireContext(), AppBoosterActivity.class));
                 return true;
             });
         }

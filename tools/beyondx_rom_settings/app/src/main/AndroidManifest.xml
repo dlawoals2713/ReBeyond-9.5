@@ -17,6 +17,9 @@
         tools:ignore="ProtectedPermissions" />
     <uses-permission android:name="android.permission.INTERACT_ACROSS_USERS_FULL"
         tools:ignore="ProtectedPermissions" />
+    <uses-permission android:name="android.permission.SET_WALLPAPER" />
+    <uses-permission android:name="android.permission.CHANGE_COMPONENT_ENABLED_STATE"
+        tools:ignore="ProtectedPermissions" />
 
     <permission android:name="${applicationId}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
         tools:node="remove" />
@@ -79,6 +82,18 @@
         <activity
             android:name=".AboutReBeyondActivity"
             android:label="@string/title_about_rebeyond"
+            android:exported="false"
+            android:configChanges="orientation|screenLayout|screenSize" />
+
+        <activity
+            android:name=".CscChangerActivity"
+            android:label="@string/title_csc_changer"
+            android:exported="false"
+            android:configChanges="orientation|screenLayout|screenSize" />
+
+        <activity
+            android:name=".AppBoosterActivity"
+            android:label="@string/title_app_booster"
             android:exported="false"
             android:configChanges="orientation|screenLayout|screenSize" />
 
